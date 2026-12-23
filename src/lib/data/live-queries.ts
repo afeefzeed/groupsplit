@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import {
   calculatePairwiseDebtsMinor,
   getPersonalBalanceViews,
@@ -90,7 +91,7 @@ export interface LiveSettlementItem {
  * Explicitly selects ONLY permitted columns (NEVER `groups.invite_code`).
  * Gracefully returns empty arrays if Phase 3 tables are not yet migrated.
  */
-export async function loadUserLedgerSnapshot(currentUserId: string) {
+export const loadUserLedgerSnapshot = cache(async function loadUserLedgerSnapshot(currentUserId: string) {
   const supabase = await createSupabaseServerClient();
 
   const { data: memberships } = await supabase
@@ -115,6 +116,7 @@ export async function loadUserLedgerSnapshot(currentUserId: string) {
       settlements: [] as LiveSettlementItem[],
       profileMap: new Map<string, LiveProfile>(),
       groupNameMap: new Map<string, string>(),
+      groupMemberIdsMap: new Map<string, string[]>(),
     };
   }
 
@@ -232,8 +234,12 @@ export async function loadUserLedgerSnapshot(currentUserId: string) {
   const views = getPersonalBalanceViews(currentUserId, pairwise);
 
   const memberCounts = new Map<string, number>();
+  const groupMemberIdsMap = new Map<string, string[]>();
   for (const m of rawAllMembers) {
     memberCounts.set(m.group_id, (memberCounts.get(m.group_id) ?? 0) + 1);
+    const list = groupMemberIdsMap.get(m.group_id);
+    if (list) list.push(m.user_id);
+    else groupMemberIdsMap.set(m.group_id, [m.user_id]);
   }
 
   const groupNetMap = new Map<string, number>();
@@ -333,8 +339,9 @@ export async function loadUserLedgerSnapshot(currentUserId: string) {
     settlements,
     profileMap,
     groupNameMap,
+    groupMemberIdsMap,
   };
-}
+});
 
 export async function loadUserNotifications(userId: string) {
   const supabase = await createSupabaseServerClient();

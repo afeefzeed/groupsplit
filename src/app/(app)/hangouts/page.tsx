@@ -11,7 +11,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { loadUserLedgerSnapshot } from "@/lib/data/live-queries";
 import { formatLKRMinor } from "@/lib/domain/money";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = {
   title: "Hangouts",
@@ -20,21 +19,9 @@ export const metadata = {
 export default async function HangoutsPage() {
   const member = await requireAuthenticatedMember("/login?next=/hangouts");
   const snapshot = await loadUserLedgerSnapshot(member.id);
-  const supabase = await createSupabaseServerClient();
-
-  const groupIds = snapshot.groups.map((g) => g.id);
-  const { data: memberships } =
-    groupIds.length > 0
-      ? await supabase
-          .from("group_members")
-          .select("group_id, user_id")
-          .in("group_id", groupIds)
-      : { data: [] };
 
   const groupOptions: HangoutGroupOption[] = snapshot.groups.map((g) => {
-    const memberIds = (memberships ?? [])
-      .filter((m) => m.group_id === g.id)
-      .map((m) => m.user_id);
+    const memberIds = snapshot.groupMemberIdsMap.get(g.id) ?? [];
 
     return {
       id: g.id,

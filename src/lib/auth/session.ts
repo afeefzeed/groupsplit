@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { isSupabasePublicConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -23,63 +24,67 @@ export function getInitials(displayName: string): string {
 
 /**
  * Verifies the current Supabase Auth session server-side via `getUser()`.
+ * Wrapped in React `cache()` so layout + page calls within a single request
+ * share ONE verified lookup instead of making duplicate network round-trips.
  * Never trusts unverified cookie payloads (`getSession()`).
  * Returns `null` if unauthenticated or if Supabase is not configured.
  */
-export async function getAuthenticatedMember(): Promise<AuthenticatedMember | null> {
-  if (!isSupabasePublicConfigured()) {
-    return null;
-  }
-
-  try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
+export const getAuthenticatedMember = cache(
+  async (): Promise<AuthenticatedMember | null> => {
+    if (!isSupabasePublicConfigured()) {
       return null;
     }
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("id, username, display_name, avatar_url, default_currency")
-      .eq("id", user.id)
-      .single();
+    try {
+      const supabase = await createSupabaseServerClient();
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
-    if (!profile) {
-      const fallbackName =
-        typeof user.user_metadata?.display_name === "string"
-          ? user.user_metadata.display_name
-          : "GroupSplit Member";
-      const fallbackUsername =
-        typeof user.user_metadata?.username === "string"
-          ? user.user_metadata.username
-          : "member";
+      if (authError || !user) {
+        return null;
+      }
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("id, username, display_name, avatar_url, default_currency")
+        .eq("id", user.id)
+        .single();
+
+      if (!profile) {
+        const fallbackName =
+          typeof user.user_metadata?.display_name === "string"
+            ? user.user_metadata.display_name
+            : "GroupSplit Member";
+        const fallbackUsername =
+          typeof user.user_metadata?.username === "string"
+            ? user.user_metadata.username
+            : "member";
+
+        return {
+          id: user.id,
+          username: fallbackUsername,
+          displayName: fallbackName,
+          avatarUrl: null,
+          defaultCurrency: "LKR",
+          initials: getInitials(fallbackName),
+        };
+      }
 
       return {
-        id: user.id,
-        username: fallbackUsername,
-        displayName: fallbackName,
-        avatarUrl: null,
+        id: profile.id,
+        username: profile.username,
+        displayName: profile.display_name,
+        avatarUrl: profile.avatar_url,
         defaultCurrency: "LKR",
-        initials: getInitials(fallbackName),
+        initials: getInitials(profile.display_name),
       };
+    } catch {
+      return null;
     }
-
-    return {
-      id: profile.id,
-      username: profile.username,
-      displayName: profile.display_name,
-      avatarUrl: profile.avatar_url,
-      defaultCurrency: "LKR",
-      initials: getInitials(profile.display_name),
-    };
-  } catch {
-    return null;
-  }
-}
+  },
+);
 
 /**
  * Protects Server Components and layouts. Redirects unauthenticated users to `/login`.
