@@ -3,11 +3,16 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, MapPin, Receipt, Users } from "lucide-react";
 import { z } from "zod";
 import { AddExpenseSheetButton } from "@/components/hangouts/add-expense-sheet";
+import {
+  AddHangoutParticipantBox,
+  EditHangoutSheetButton,
+} from "@/components/hangouts/edit-hangout-sheet";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { formatLKRMinor } from "@/lib/domain/money";
+import type { FriendListItem } from "@/lib/friends/actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = {
@@ -52,6 +57,40 @@ export default async function HangoutDetailPage({
   ]);
 
   const participantIds = (participantsRes.data ?? []).map((p) => p.user_id);
+  const participantIdSet = new Set(participantIds);
+
+  // Load addable candidates: group members for group hangouts, accepted friends for friends hangouts
+  let candidateList: Array<{ id: string; displayName: string; username: string }> = [];
+  if (hangout.group_id) {
+    const { data: gmRows } = await supabase
+      .from("group_members")
+      .select("user_id")
+      .eq("group_id", hangout.group_id);
+    const missingIds = (gmRows ?? [])
+      .map((m) => m.user_id)
+      .filter((uid) => !participantIdSet.has(uid));
+    if (missingIds.length > 0) {
+      const { data: missingProfiles } = await supabase
+        .from("profiles")
+        .select("id, display_name, username")
+        .in("id", missingIds);
+      candidateList = (missingProfiles ?? []).map((p) => ({
+        id: p.id,
+        displayName: p.display_name,
+        username: p.username,
+      }));
+    }
+  } else {
+    const { data: friendshipRows } = await supabase.rpc("get_my_friendships");
+    candidateList = ((friendshipRows ?? []) as FriendListItem[])
+      .filter((f) => f.status === "accepted" && !participantIdSet.has(f.friend_user_id))
+      .map((f) => ({
+        id: f.friend_user_id,
+        displayName: f.display_name,
+        username: f.username,
+      }));
+  }
+
   const { data: profiles } =
     participantIds.length > 0
       ? await supabase
@@ -102,11 +141,14 @@ export default async function HangoutDetailPage({
           </Badge>
         }
         actions={
-          <AddExpenseSheetButton
-            hangoutId={hangout.id}
-            currentUserId={member.id}
-            participants={participants}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <EditHangoutSheetButton hangout={hangout} />
+            <AddExpenseSheetButton
+              hangoutId={hangout.id}
+              currentUserId={member.id}
+              participants={participants}
+            />
+          </div>
         }
       />
 
@@ -201,6 +243,11 @@ export default async function HangoutDetailPage({
               </li>
             ))}
           </ul>
+
+          <AddHangoutParticipantBox
+            hangoutId={hangout.id}
+            candidates={candidateList}
+          />
         </Card>
       </div>
     </div>
