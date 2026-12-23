@@ -116,7 +116,7 @@ export default async function GroupSettingsPage({
         />
       </Card>
 
-      <Card padding="md" className="space-y-4">
+      <Card id="manage-members" padding="md" className="space-y-4 scroll-mt-20">
         <CardHeader className="mb-0">
           <div>
             <CardTitle>Manage members</CardTitle>

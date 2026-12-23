@@ -269,11 +269,21 @@ export default async function GroupDetailPage({
                 <CardTitle>Members ({memberOptions.length})</CardTitle>
                 <CardDescription>
                   {isAdmin
-                    ? "Admins can add friends below or manage roles in settings."
+                    ? "Manage roles, remove members, or add friends below."
                     : "Active members in this group."}
                 </CardDescription>
               </div>
-              <Users className="h-4 w-4 text-brand" />
+              {isAdmin ? (
+                <Link
+                  href={`/groups/${group.id}/settings#manage-members`}
+                  className={buttonClasses({ variant: "outline", size: "sm", className: "min-h-11 shrink-0" })}
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  Edit
+                </Link>
+              ) : (
+                <Users className="h-4 w-4 text-brand" />
+              )}
             </CardHeader>
 
             <ul className="divide-y divide-border/80">
