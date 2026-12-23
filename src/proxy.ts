@@ -6,6 +6,7 @@ import {
 } from "@/lib/supabase/env";
 
 const PROTECTED_PREFIXES = [
+  "/admin",
   "/dashboard",
   "/friends",
   "/groups",
