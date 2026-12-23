@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Scale } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, MessageCircle, Scale } from "lucide-react";
 import { MarkAsPaidButton } from "@/components/balances/mark-paid-sheet";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -159,7 +159,13 @@ export default async function BalancesPage() {
               </p>
             ) : (
               <ul className="divide-y divide-border/80">
-                {byPerson.theyHaveToGiveMeByPerson.map((person) => (
+                {byPerson.theyHaveToGiveMeByPerson.map((person) => {
+                  const personName = nameOf(person.personId);
+                  const groupLabels = person.groups.map((s) => groupNameOf(s.groupId)).join(", ");
+                  const waText = `Hey ${personName}, friendly reminder — ${formatLKRMinor(person.netMinor)} is pending on GroupSplit${groupLabels ? ` (${groupLabels})` : ""}.`;
+                  const waUrl = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+
+                  return (
                   <li
                     key={person.personId}
                     className="flex flex-col gap-2 py-3.5"
@@ -167,15 +173,26 @@ export default async function BalancesPage() {
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-foreground">
-                          {nameOf(person.personId)}
+                          {personName}
                         </p>
                         <p className="text-xs text-text-muted truncate">
                           @{usernameOf(person.personId)}
                         </p>
                       </div>
-                      <p className="shrink-0 text-base font-semibold tabular-nums text-positive">
-                        {formatLKRMinor(person.netMinor)}
-                      </p>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <p className="text-base font-semibold tabular-nums text-positive">
+                          {formatLKRMinor(person.netMinor)}
+                        </p>
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Remind ${personName} on WhatsApp`}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-positive transition-colors hover:bg-positive-soft"
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                        </a>
+                      </div>
                     </div>
 
                     {person.groups.length >= 1 ? (
@@ -195,7 +212,8 @@ export default async function BalancesPage() {
                       </div>
                     ) : null}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </Card>
