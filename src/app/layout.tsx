@@ -20,6 +20,13 @@ export const metadata: Metadata = {
   },
   description:
     "Manage group expenses, outings, shared debts, and repayments in Sri Lankan Rupees (LKR).",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/brand/groupsplit-symbol.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/favicon.svg",
+  },
 };
 
 export const viewport: Viewport = {

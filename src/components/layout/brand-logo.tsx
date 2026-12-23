@@ -6,39 +6,49 @@ export interface BrandLogoProps {
 }
 
 /**
- * GroupSplit custom geometric emblem:
- * Two interlocking rounded shapes representing shared expenses coming into balance.
+ * GroupSplit official geometric emblem — "Balanced Split":
+ * Two complementary split chambers separated by a clean diagonal channel
+ * meeting at a central balance fulcrum node, symbolizing fair shared expenses.
  */
 export function BrandLogo({ compact = false, className }: BrandLogoProps) {
   return (
     <div className={cn("inline-flex items-center gap-2.5 select-none", className)}>
       <div
         aria-hidden="true"
-        className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-foreground shadow-sm"
+        className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-foreground shadow-sm ring-1 ring-border/20"
       >
         <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
+          width="24"
+          height="24"
+          viewBox="0 0 64 64"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="h-5 w-5"
+          className="h-6 w-6"
         >
           <path
-            d="M4.5 9.5C4.5 6.73858 6.73858 4.5 9.5 4.5H13.5C15.1569 4.5 16.5 5.84315 16.5 7.5V9.5C16.5 12.2614 14.2614 14.5 11.5 14.5H7.5C5.84315 14.5 4.5 13.1569 4.5 11.5V9.5Z"
+            d="M32 13C21.5066 13 13 21.5066 13 32C13 36.3653 14.4721 40.3877 16.9465 43.6001L26.2 34.3466V28.4C26.2 27.185 27.185 26.2 28.4 26.2H34.3466L43.6001 16.9465C40.3877 14.4721 36.3653 13 32 13Z"
             fill="currentColor"
-            fillOpacity="0.95"
           />
           <path
-            d="M7.5 14.5C7.5 11.7386 9.73858 9.5 12.5 9.5H16.5C18.1569 9.5 19.5 10.8431 19.5 12.5V14.5C19.5 17.2614 17.2614 19.5 14.5 19.5H10.5C8.84315 19.5 7.5 18.1569 7.5 16.5V14.5Z"
+            d="M47.0535 20.3999L37.8 29.6534V35.6C37.8 36.815 36.815 37.8 35.6 37.8H29.6534L20.3999 47.0535C23.6123 49.5279 27.6347 51 32 51C42.4934 51 51 42.4934 51 32C51 27.6347 49.5279 23.6123 47.0535 20.3999Z"
             fill="currentColor"
-            fillOpacity="0.45"
+            fillOpacity="0.6"
+          />
+          <rect
+            x="28.7"
+            y="28.7"
+            width="6.6"
+            height="6.6"
+            rx="1.8"
+            transform="rotate(45 32 32)"
+            fill="currentColor"
+            fillOpacity="0.35"
           />
         </svg>
       </div>
       {!compact ? (
         <div className="flex flex-col leading-none">
-          <span className="text-[16px] font-semibold tracking-tight text-foreground">
+          <span className="text-[16px] font-bold tracking-tight text-foreground">
             GroupSplit
           </span>
           <span className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.16em] text-text-muted">

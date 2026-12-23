@@ -1,0 +1,42 @@
+<svg width="248" height="64" viewBox="0 0 248 64" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GroupSplit">
+  <!-- Symbol badge -->
+  <rect x="4" y="8" width="48" height="48" rx="12" fill="#0B0F14"/>
+  <rect x="4.75" y="8.75" width="46.5" height="46.5" rx="11.25" stroke="#24303E" stroke-width="1.5"/>
+
+  <!-- Upper-left split chamber -->
+  <path
+    d="M28 18.5C20.5442 18.5 14.5 24.5442 14.5 32C14.5 35.1016 15.5459 37.9596 17.3041 40.2422L23.875 33.6713V29.375C23.875 28.5466 24.5466 27.875 25.375 27.875H29.6713L36.2422 21.3041C33.9596 19.5459 31.1016 18.5 28 18.5Z"
+    fill="#F8FAFC"
+  />
+
+  <!-- Lower-right split chamber -->
+  <path
+    d="M38.6959 23.7578L32.125 30.3287V34.625C32.125 35.4534 31.4534 36.125 30.625 36.125H26.3287L19.7578 42.6959C22.0404 44.4541 24.8984 45.5 28 45.5C35.4558 45.5 41.5 39.4558 41.5 32C41.5 28.8984 40.4541 26.0404 38.6959 23.7578Z"
+    fill="#CBD5E1"
+  />
+
+  <!-- Central balance fulcrum node -->
+  <rect x="25.75" y="29.75" width="4.5" height="4.5" rx="1.25" transform="rotate(45 28 32)" fill="#64748B"/>
+
+  <!-- Wordmark -->
+  <text
+    x="66"
+    y="37"
+    fill="#0B0F14"
+    font-family="Geist, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+    font-size="28"
+    font-weight="700"
+    letter-spacing="-0.03em"
+  >GroupSplit</text>
+
+  <!-- Subtle descriptor -->
+  <text
+    x="67.5"
+    y="50"
+    fill="#64748B"
+    font-family="Geist, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif"
+    font-size="9.5"
+    font-weight="600"
+    letter-spacing="0.18em"
+  >SHARED EXPENSES · LKR</text>
+</svg>

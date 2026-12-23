@@ -1,0 +1,20 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GroupSplit symbol">
+  <!-- Obsidian Black squircle badge -->
+  <rect width="64" height="64" rx="16" fill="#0B0F14"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#24303E" stroke-width="1.5"/>
+
+  <!-- Upper-left split chamber: payer share (Ice White) -->
+  <path
+    d="M32 14C22.0589 14 14 22.0589 14 32C14 36.1355 15.3946 39.9462 17.7388 42.9896L26.5 34.2284V28.5C26.5 27.3954 27.3954 26.5 28.5 26.5H34.2284L42.9896 17.7388C39.9462 15.3946 36.1355 14 32 14Z"
+    fill="#F8FAFC"
+  />
+
+  <!-- Lower-right split chamber: shared group return (Mist Slate) -->
+  <path
+    d="M46.2612 21.0104L37.5 29.7716V35.5C37.5 36.6046 36.6046 37.5 35.5 37.5H29.7716L21.0104 46.2612C24.0538 48.6054 27.8645 50 32 50C41.9411 50 50 41.9411 50 32C50 27.8645 48.6054 24.0538 46.2612 21.0104Z"
+    fill="#CBD5E1"
+  />
+
+  <!-- Central balance fulcrum node (Cool Slate) -->
+  <rect x="29" y="29" width="6" height="6" rx="1.75" transform="rotate(45 32 32)" fill="#64748B"/>
+</svg>

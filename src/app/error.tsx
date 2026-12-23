@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -11,7 +12,10 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center bg-background px-4 py-12">
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center bg-background px-4 py-12">
+      <div className="mb-8">
+        <BrandLogo />
+      </div>
       <Card variant="elevated" padding="lg" className="w-full max-w-md text-center space-y-4">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-negative-soft text-negative">
           <AlertTriangle className="h-6 w-6" />
