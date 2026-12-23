@@ -20,15 +20,21 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const nextPath = isValidInternalRedirect(searchParams.get("next"));
 
+  // Prefer forwarded host behind Vercel's reverse proxy in production
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const isLocal = process.env.NODE_ENV === "development";
+  const redirectBase =
+    !isLocal && forwardedHost ? `https://${forwardedHost}` : origin;
+
   if (!code) {
-    return NextResponse.redirect(`${origin}/login?error=oauth_missing_code`);
+    return NextResponse.redirect(`${redirectBase}/login?error=oauth_missing_code`);
   }
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error || !data.user) {
-    return NextResponse.redirect(`${origin}/login?error=oauth_failed`);
+    return NextResponse.redirect(`${redirectBase}/login?error=oauth_failed`);
   }
 
   const user = data.user;
@@ -76,9 +82,9 @@ export async function GET(request: NextRequest) {
     }
 
     if (!inserted) {
-      return NextResponse.redirect(`${origin}/login?error=profile_create_failed`);
+      return NextResponse.redirect(`${redirectBase}/login?error=profile_create_failed`);
     }
   }
 
-  return NextResponse.redirect(`${origin}${nextPath}`);
+  return NextResponse.redirect(`${redirectBase}${nextPath}`);
 }

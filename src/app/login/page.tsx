@@ -16,17 +16,35 @@ export const metadata = {
   title: "Sign in",
 };
 
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  oauth_missing_code: "Google Sign-In was cancelled or incomplete. Please try again.",
+  oauth_failed: "Could not complete Google Sign-In. Please try again.",
+  profile_create_failed: "Signed in with Google, but could not finish setting up your profile.",
+};
+
 async function LoginFormContainer({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const params = await searchParams;
   const nextPath = isValidInternalRedirect(params.next);
   const isConfigured = isSupabaseServerConfigured();
+  const oauthErrorMessage =
+    params.error && OAUTH_ERROR_MESSAGES[params.error]
+      ? OAUTH_ERROR_MESSAGES[params.error]
+      : null;
 
   return (
     <div className="space-y-4">
+      {oauthErrorMessage ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-negative/25 bg-negative-soft p-3 text-xs font-medium text-negative"
+        >
+          {oauthErrorMessage}
+        </div>
+      ) : null}
       <LoginForm nextPath={nextPath} isConfigured={isConfigured} />
       <div className="relative">
         <div className="absolute inset-0 flex items-center" aria-hidden="true">
@@ -44,7 +62,7 @@ async function LoginFormContainer({
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   return (
     <div className="min-h-[100dvh] flex flex-col bg-background text-foreground px-4 pt-safe pb-safe">
