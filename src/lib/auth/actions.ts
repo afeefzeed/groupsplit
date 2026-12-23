@@ -620,6 +620,27 @@ export async function deleteAccountAction(
           "Confirm, reject, or cancel all pending payment claims before deleting your account.",
       };
     }
+    if (msg.includes("PENDING_LOAN_REPAYMENTS")) {
+      return {
+        status: "error",
+        message:
+          "Confirm, reject, or cancel all pending loan repayments before deleting your account.",
+      };
+    }
+    if (msg.includes("OUTSTANDING_LOANS")) {
+      return {
+        status: "error",
+        message:
+          "Settle all confirmed personal loans before deleting your account.",
+      };
+    }
+    if (msg.includes("UNSETTLED_FRIENDS_HANGOUTS")) {
+      return {
+        status: "error",
+        message:
+          "Settle all balances from your friends-only hangouts before deleting your account.",
+      };
+    }
     if (msg.includes("UNSETTLED_BALANCES")) {
       return {
         status: "error",

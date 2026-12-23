@@ -33,11 +33,13 @@ export default async function HangoutDetailPage({
   if (!hangout) notFound();
 
   const [groupRes, participantsRes, expensesRes] = await Promise.all([
-    supabase
-      .from("groups")
-      .select("id, name")
-      .eq("id", hangout.group_id)
-      .maybeSingle(),
+    hangout.group_id
+      ? supabase
+          .from("groups")
+          .select("id, name")
+          .eq("id", hangout.group_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
     supabase
       .from("hangout_participants")
       .select("user_id")
@@ -84,7 +86,7 @@ export default async function HangoutDetailPage({
         title={hangout.title}
         description={
           hangout.description ??
-          `${groupRes.data?.name ?? "Group"} · ${participants.length} selected participant${participants.length === 1 ? "" : "s"}`
+          `${hangout.group_id ? (groupRes.data?.name ?? "Group") : "Friends-only hangout"} · ${participants.length} selected participant${participants.length === 1 ? "" : "s"}`
         }
         badge={
           <Badge

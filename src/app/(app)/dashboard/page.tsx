@@ -18,7 +18,13 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { loadUserLedgerSnapshot } from "@/lib/data/live-queries";
+import {
+  calculatePersonalLoanTotals,
+  type LoanRecord,
+  type LoanRepaymentRecord,
+} from "@/lib/domain/loans";
 import { formatLKRMinor } from "@/lib/domain/money";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils/cn";
 import { formatSLDate } from "@/lib/utils/date";
 
@@ -27,10 +33,45 @@ export const metadata = {
 };
 
 export default async function DashboardPage() {
-  const member = await requireAuthenticatedMember("/login?next=/dashboard");
-  const snapshot = await loadUserLedgerSnapshot(member.id);
+  const [member, supabase] = await Promise.all([
+    requireAuthenticatedMember("/login?next=/dashboard"),
+    createSupabaseServerClient(),
+  ]);
+  const [snapshot, loansRes, repaymentsRes] = await Promise.all([
+    loadUserLedgerSnapshot(member.id),
+    supabase
+      .from("personal_loans")
+      .select("id, lender_user_id, borrower_user_id, principal_lkr_minor, status"),
+    supabase
+      .from("loan_repayments")
+      .select("id, loan_id, amount_lkr_minor, status"),
+  ]);
+
+  const loanRecords: LoanRecord[] = loansRes.error
+    ? []
+    : (loansRes.data ?? []).map((l) => ({
+        id: l.id,
+        lenderUserId: l.lender_user_id,
+        borrowerUserId: l.borrower_user_id,
+        principalMinor: Number(l.principal_lkr_minor),
+        status: l.status as LoanRecord["status"],
+      }));
+  const repaymentRecords: LoanRepaymentRecord[] = repaymentsRes.error
+    ? []
+    : (repaymentsRes.data ?? []).map((r) => ({
+        id: r.id,
+        loanId: r.loan_id,
+        amountMinor: Number(r.amount_lkr_minor),
+        status: r.status as LoanRepaymentRecord["status"],
+      }));
+  const loanTotals = calculatePersonalLoanTotals(member.id, loanRecords, repaymentRecords);
+
+  const combinedToGiveMinor = snapshot.totalToGiveMinor + loanTotals.borrowedOutstandingMinor;
+  const combinedToReceiveMinor = snapshot.totalToReceiveMinor + loanTotals.lentOutstandingMinor;
+  const combinedNetMinor = combinedToReceiveMinor - combinedToGiveMinor;
+
   const firstName = member.displayName.split(" ")[0] ?? member.displayName;
-  const isPositive = snapshot.netMinor >= 0;
+  const isPositive = combinedNetMinor >= 0;
   const pendingClaimsCount = snapshot.settlements.filter(
     (s) => s.status === "pending" && s.to_user_id === member.id,
   ).length;
@@ -63,8 +104,8 @@ export default async function DashboardPage() {
             <span className="text-xs font-semibold uppercase tracking-[0.14em] text-text-secondary">
               Net Balance
             </span>
-            <Badge variant={snapshot.netMinor === 0 ? "neutral" : isPositive ? "positive" : "negative"}>
-              {snapshot.netMinor === 0
+            <Badge variant={combinedNetMinor === 0 ? "neutral" : isPositive ? "positive" : "negative"}>
+              {combinedNetMinor === 0
                 ? "All settled"
                 : isPositive
                   ? "Owed to you"
@@ -72,10 +113,10 @@ export default async function DashboardPage() {
             </Badge>
           </div>
           <p className="text-[32px] sm:text-[40px] font-semibold tracking-tight leading-none text-foreground tabular-nums">
-            {formatLKRMinor(snapshot.netMinor, { showSign: snapshot.netMinor !== 0 })}
+            {formatLKRMinor(combinedNetMinor, { showSign: combinedNetMinor !== 0 })}
           </p>
           <p className="text-xs text-text-muted">
-            Combined across {snapshot.groups.length} group{snapshot.groups.length === 1 ? "" : "s"} · Only confirmed payments affect balances.
+            Combined across {snapshot.groups.length} group{snapshot.groups.length === 1 ? "" : "s"} &amp; personal loans · Only confirmed transactions count.
           </p>
         </Card>
 
@@ -89,12 +130,12 @@ export default async function DashboardPage() {
                 <ArrowUpRight className="h-4 w-4" />
               </span>
             </div>
-            <div>
+            <div className="space-y-1">
               <p className="text-xl sm:text-2xl font-semibold tracking-tight text-negative tabular-nums">
-                {formatLKRMinor(snapshot.totalToGiveMinor)}
+                {formatLKRMinor(combinedToGiveMinor)}
               </p>
-              <p className="mt-0.5 text-xs text-text-muted">
-                {snapshot.iHaveToGive.length} open debt{snapshot.iHaveToGive.length === 1 ? "" : "s"}
+              <p className="text-[11px] text-text-muted tabular-nums">
+                Expenses: {formatLKRMinor(snapshot.totalToGiveMinor)} · Loans: {formatLKRMinor(loanTotals.borrowedOutstandingMinor)}
               </p>
             </div>
           </Card>
@@ -110,12 +151,12 @@ export default async function DashboardPage() {
                 <ArrowDownLeft className="h-4 w-4" />
               </span>
             </div>
-            <div>
+            <div className="space-y-1">
               <p className="text-xl sm:text-2xl font-semibold tracking-tight text-positive tabular-nums">
-                {formatLKRMinor(snapshot.totalToReceiveMinor)}
+                {formatLKRMinor(combinedToReceiveMinor)}
               </p>
-              <p className="mt-0.5 text-xs text-text-muted">
-                {snapshot.theyHaveToGiveMe.length} receivable{snapshot.theyHaveToGiveMe.length === 1 ? "" : "s"}
+              <p className="text-[11px] text-text-muted tabular-nums">
+                Expenses: {formatLKRMinor(snapshot.totalToReceiveMinor)} · Loans: {formatLKRMinor(loanTotals.lentOutstandingMinor)}
               </p>
             </div>
           </Card>

@@ -128,3 +128,64 @@ export async function cancelPaymentClaimAction(
   revalidatePath("/notifications");
   return { status: "success", message: "Payment claim cancelled." };
 }
+
+const claimFriendsPaymentSchema = z.object({
+  hangoutId: z.string().uuid(),
+  toUserId: z.string().uuid(),
+  amount: z.string().trim().min(1, "Enter payment amount."),
+  note: z.string().trim().max(240).optional(),
+});
+
+export async function claimFriendsHangoutPaymentAction(
+  _prevState: SettlementActionState,
+  formData: FormData,
+): Promise<SettlementActionState> {
+  const parsed = claimFriendsPaymentSchema.safeParse({
+    hangoutId: formData.get("hangoutId"),
+    toUserId: formData.get("toUserId"),
+    amount: formData.get("amount"),
+    note: formData.get("note") ?? undefined,
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Invalid payment claim.",
+    };
+  }
+
+  let amountMinor: number;
+  try {
+    amountMinor = parseLKRToMinor(parsed.data.amount);
+  } catch (err) {
+    return {
+      status: "error",
+      message: err instanceof Error ? err.message : "Invalid LKR amount.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("claim_friends_hangout_payment", {
+    p_hangout_id: parsed.data.hangoutId,
+    p_to_user_id: parsed.data.toUserId,
+    p_amount_lkr_minor: amountMinor,
+    p_reference_note: parsed.data.note ?? null,
+  });
+
+  if (error) {
+    return {
+      status: "error",
+      message: "Could not submit claim. Amount must not exceed your outstanding hangout balance.",
+    };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/hangouts/${parsed.data.hangoutId}`);
+  revalidatePath("/balances");
+  revalidatePath("/settlements");
+  revalidatePath("/notifications");
+  return {
+    status: "success",
+    message: "Payment claim sent. Your balance will update once confirmed.",
+  };
+}

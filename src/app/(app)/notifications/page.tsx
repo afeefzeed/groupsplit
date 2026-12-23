@@ -75,6 +75,12 @@ export default async function NotificationsPage() {
                     </p>
                     {n.type === "account_deleted" ? (
                       <Badge variant="neutral">Account update</Badge>
+                    ) : n.type === "friend_request" || n.type === "friend_accepted" ? (
+                      <Badge variant="brand">Friends</Badge>
+                    ) : n.type === "friends_hangout_invited" ? (
+                      <Badge variant="brand">Hangout</Badge>
+                    ) : n.type.startsWith("loan_") ? (
+                      <Badge variant="warning">Loan</Badge>
                     ) : null}
                   </div>
                   <p className="text-sm text-text-secondary leading-relaxed">

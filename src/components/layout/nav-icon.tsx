@@ -2,10 +2,12 @@ import {
   ArrowLeftRight,
   Bell,
   CalendarDays,
+  HandCoins,
   Home,
   LogIn,
   Scale,
   Settings,
+  UserPlus,
   Users,
 } from "lucide-react";
 import type { NavIconName } from "@/lib/constants/navigation";
@@ -20,12 +22,16 @@ export function NavIcon({
   switch (name) {
     case "home":
       return <Home className={className} strokeWidth={1.85} />;
+    case "user-plus":
+      return <UserPlus className={className} strokeWidth={1.85} />;
     case "users":
       return <Users className={className} strokeWidth={1.85} />;
     case "calendar":
       return <CalendarDays className={className} strokeWidth={1.85} />;
     case "scale":
       return <Scale className={className} strokeWidth={1.85} />;
+    case "hand-coins":
+      return <HandCoins className={className} strokeWidth={1.85} />;
     case "arrow-left-right":
       return <ArrowLeftRight className={className} strokeWidth={1.85} />;
     case "bell":

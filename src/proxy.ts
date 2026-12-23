@@ -7,9 +7,11 @@ import {
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
+  "/friends",
   "/groups",
   "/hangouts",
   "/balances",
+  "/loans",
   "/settlements",
   "/notifications",
   "/settings",

@@ -13,6 +13,31 @@ export interface ProfileRow {
   display_name: string;
   avatar_url: string | null;
   default_currency: "LKR";
+  deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type FriendshipStatus =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "cancelled"
+  | "removed";
+
+/**
+ * Canonical friendship record (`user_low_id < user_high_id`).
+ * Removals transition status to `removed` instead of deleting history.
+ */
+export interface FriendshipRow {
+  id: string;
+  user_low_id: string; // profiles.id
+  user_high_id: string; // profiles.id
+  requested_by: string; // profiles.id
+  status: FriendshipStatus;
+  responded_at: string | null;
+  removed_by: string | null; // profiles.id
+  removed_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -69,7 +94,8 @@ export interface GroupMemberRow {
 
 export interface HangoutRow {
   id: string;
-  group_id: string; // groups.id
+  group_id: string | null; // groups.id when hangout_type = 'group'; null for 'friends'
+  hangout_type: "group" | "friends";
   title: string;
   location: string | null;
   occurred_on: string; // YYYY-MM-DD
@@ -87,7 +113,7 @@ export interface HangoutParticipantRow {
 
 export interface ExpenseRow {
   id: string;
-  group_id: string; // groups.id
+  group_id: string | null; // groups.id for group expenses; null for friends-only hangouts
   hangout_id: string | null; // hangouts.id
   title: string;
   amount_lkr_minor: number; // integer cents to prevent floating-point drift
@@ -108,13 +134,47 @@ export interface ExpenseSplitRow {
 
 export interface SettlementRow {
   id: string;
-  group_id: string; // groups.id
+  group_id: string | null; // groups.id for group settlements; null for friends-only hangouts
   hangout_id: string | null; // hangouts.id
   from_user_id: string; // debtor (profiles.id)
   to_user_id: string; // creditor (profiles.id)
   amount_lkr_minor: number; // 0 < amount <= outstanding debt
   status: "pending" | "confirmed" | "rejected" | "cancelled" | "reversed";
   reference_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PersonalLoanRow {
+  id: string;
+  lender_user_id: string; // profiles.id
+  borrower_user_id: string; // profiles.id
+  created_by: string; // profiles.id
+  principal_lkr_minor: number;
+  description: string;
+  notes: string | null;
+  loan_date: string; // YYYY-MM-DD
+  status:
+    | "pending_acknowledgement"
+    | "acknowledged"
+    | "disputed"
+    | "repaid"
+    | "cancelled";
+  acknowledged_at: string | null;
+  disputed_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LoanRepaymentRow {
+  id: string;
+  loan_id: string; // personal_loans.id
+  borrower_user_id: string; // profiles.id
+  lender_user_id: string; // profiles.id
+  amount_lkr_minor: number;
+  status: "pending" | "confirmed" | "rejected" | "cancelled";
+  reference_note: string | null;
+  responded_at: string | null;
   created_at: string;
   updated_at: string;
 }

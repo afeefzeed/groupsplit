@@ -1,8 +1,10 @@
 export type NavIconName =
   | "home"
+  | "user-plus"
   | "users"
   | "calendar"
   | "scale"
+  | "hand-coins"
   | "arrow-left-right"
   | "bell"
   | "settings"
@@ -27,6 +29,14 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
     showInMobileBar: true,
   },
   {
+    label: "Friends",
+    shortLabel: "Friends",
+    href: "/friends",
+    icon: "user-plus",
+    description: "Search usernames and manage friend requests",
+    showInMobileBar: false,
+  },
+  {
     label: "Groups",
     shortLabel: "Groups",
     href: "/groups",
@@ -49,6 +59,14 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
     icon: "scale",
     description: "I Have to Give and They Have to Give Me",
     showInMobileBar: true,
+  },
+  {
+    label: "Loans",
+    shortLabel: "Loans",
+    href: "/loans",
+    icon: "hand-coins",
+    description: "Track personal money lent and borrowed with friends",
+    showInMobileBar: false,
   },
   {
     label: "Settlements",
