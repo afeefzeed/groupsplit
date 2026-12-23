@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { CalendarPlus, ChevronRight, MoreHorizontal } from "lucide-react";
 import { NavIcon } from "@/components/layout/nav-icon";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { Sheet } from "@/components/ui/sheet";
@@ -25,6 +25,18 @@ export function MobileBottomNav({ member }: { member: AuthenticatedMember }) {
 
   return (
     <>
+      {/* Floating Hangout shortcut (bottom-left above mobile nav bar) */}
+      {pathname !== "/hangouts" ? (
+        <Link
+          href="/hangouts?mode=friends"
+          aria-label="New hangout"
+          className="fixed bottom-[calc(68px+env(safe-area-inset-bottom)+12px)] left-4 z-20 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand px-4 text-xs font-semibold text-brand-foreground shadow-lg ring-1 ring-border/20 transition-transform active:scale-95 lg:hidden"
+        >
+          <CalendarPlus className="h-4 w-4" />
+          Hangout
+        </Link>
+      ) : null}
+
       <nav
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur-md pb-safe lg:hidden"

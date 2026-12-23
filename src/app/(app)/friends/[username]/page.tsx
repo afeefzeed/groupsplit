@@ -14,6 +14,7 @@ import {
   OutgoingRequestActions,
   RemoveFriendButton,
 } from "@/components/friends/friend-request-actions";
+import { CreateLoanSheetButton } from "@/components/loans/create-loan-sheet";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
@@ -231,13 +232,19 @@ export default async function FriendProfilePage({
               <CalendarPlus className="h-4 w-4" />
               Create Hangout
             </Link>
-            <Link
-              href={`/loans?friend=${encodeURIComponent(relation.username)}`}
-              className={buttonClasses({ variant: "soft", size: "md", fullWidth: true })}
-            >
-              <HandCoins className="h-4 w-4" />
-              + Loan
-            </Link>
+            <CreateLoanSheetButton
+              friends={[
+                {
+                  id: relation.friend_user_id,
+                  displayName: relation.display_name,
+                  username: relation.username,
+                },
+              ]}
+              defaultFriendId={relation.friend_user_id}
+              label="+ Loan"
+              variant="soft"
+              fullWidth
+            />
             <Link
               href="/balances"
               className={buttonClasses({ variant: "outline", size: "md", fullWidth: true })}
