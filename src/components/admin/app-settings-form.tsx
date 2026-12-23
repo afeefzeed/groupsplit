@@ -12,10 +12,12 @@ export function AppSettingsForm({
   announcementText,
   announcementEnabled,
   registrationsEnabled,
+  maintenanceMode,
 }: {
   announcementText: string;
   announcementEnabled: boolean;
   registrationsEnabled: boolean;
+  maintenanceMode: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(
     updateAppSettingsAction,
@@ -75,6 +77,18 @@ export function AppSettingsForm({
           />
           <span className="text-sm font-medium text-foreground">
             Allow new registrations
+          </span>
+        </label>
+
+        <label className="flex min-h-11 items-center gap-3 rounded-xl border border-negative/25 bg-negative-soft/40 px-3.5 py-2 cursor-pointer">
+          <input
+            type="checkbox"
+            name="maintenanceMode"
+            defaultChecked={maintenanceMode}
+            className="h-4 w-4 accent-[var(--negative)] rounded"
+          />
+          <span className="text-sm font-medium text-foreground">
+            Maintenance mode (locks app for non-owners)
           </span>
         </label>
       </div>

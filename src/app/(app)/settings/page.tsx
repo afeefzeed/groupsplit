@@ -8,6 +8,7 @@ import {
 } from "@/components/settings/account-forms";
 import { ConnectGoogleCard } from "@/components/settings/connect-google-card";
 import { DeleteAccountCard } from "@/components/settings/delete-account-card";
+import { FeedbackCard } from "@/components/settings/feedback-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -192,6 +193,9 @@ export default async function SettingsPage({
           <Badge variant="brand">LKR</Badge>
         </CardHeader>
       </Card>
+
+      {/* Feedback & Bug Report */}
+      <FeedbackCard />
 
       {/* Session & Sign out */}
       <Card padding="md" className="space-y-4">
