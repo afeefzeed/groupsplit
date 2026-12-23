@@ -10,12 +10,14 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 export function ConnectGoogleCard({
   isLinked,
   linkedEmail,
+  callbackError,
 }: {
   isLinked: boolean;
   linkedEmail?: string | null;
+  callbackError?: string | null;
 }) {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(callbackError ?? null);
 
   async function handleConnectGoogle() {
     setLoading(true);
@@ -24,18 +26,29 @@ export function ConnectGoogleCard({
       const supabase = createSupabaseBrowserClient();
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent("/settings")}`;
 
-      const { error: linkError } = await supabase.auth.linkIdentity({
+      const { data, error: linkError } = await supabase.auth.linkIdentity({
         provider: "google",
         options: { redirectTo },
       });
 
       if (linkError) {
-        setError(
-          linkError.message?.toLowerCase().includes("manual linking")
-            ? "Account linking is not enabled in Supabase Auth settings yet."
-            : "Could not start Google connection. Ensure Google Sign-In and Manual Linking are enabled in Supabase.",
-        );
+        const msg = linkError.message ?? "";
+        const lower = msg.toLowerCase();
+        if (lower.includes("manual linking")) {
+          setError("Account linking is disabled in Supabase Auth settings. Turn on Enable Manual Linking.");
+        } else if (lower.includes("already linked") || lower.includes("already exists")) {
+          setError("This Gmail account is already linked to another GroupSplit account. Use a different Gmail or sign in with Google directly.");
+        } else if (lower.includes("provider") && lower.includes("enabled")) {
+          setError("Google provider is not enabled in Supabase Authentication → Providers.");
+        } else {
+          setError(msg ? `Could not connect Google: ${msg}` : "Could not start Google connection. Please try again.");
+        }
         setLoading(false);
+        return;
+      }
+
+      if (data?.url && typeof window !== "undefined") {
+        window.location.assign(data.url);
       }
     } catch {
       setError("Could not connect Google account. Please try again.");

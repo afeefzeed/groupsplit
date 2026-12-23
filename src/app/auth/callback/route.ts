@@ -18,6 +18,8 @@ function buildSafeBaseUsername(email: string | undefined, fallbackId: string): s
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
+  const oauthError = searchParams.get("error");
+  const oauthErrorCode = searchParams.get("error_code");
   const nextPath = isValidInternalRedirect(searchParams.get("next"));
 
   // Prefer forwarded host behind Vercel's reverse proxy in production
@@ -26,7 +28,26 @@ export async function GET(request: NextRequest) {
   const redirectBase =
     !isLocal && forwardedHost ? `https://${forwardedHost}` : origin;
 
+  // Handle OAuth / account-linking errors returned by Supabase
+  if (oauthError || oauthErrorCode) {
+    const safeCode = (oauthErrorCode ?? oauthError ?? "oauth_failed")
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "")
+      .slice(0, 48);
+    if (nextPath === "/settings") {
+      return NextResponse.redirect(
+        `${redirectBase}/settings?link_error=${encodeURIComponent(safeCode || "oauth_failed")}`,
+      );
+    }
+    return NextResponse.redirect(`${redirectBase}/login?error=oauth_failed`);
+  }
+
   if (!code) {
+    if (nextPath === "/settings") {
+      return NextResponse.redirect(
+        `${redirectBase}/settings?link_error=access_denied`,
+      );
+    }
     return NextResponse.redirect(`${redirectBase}/login?error=oauth_missing_code`);
   }
 

@@ -17,9 +17,25 @@ export const metadata = {
   title: "Settings",
 };
 
-export default async function SettingsPage() {
-  const member = await requireAuthenticatedMember("/login?next=/settings");
-  const supabase = await createSupabaseServerClient();
+const LINK_ERROR_MESSAGES: Record<string, string> = {
+  identity_already_exists:
+    "This Gmail account is already registered as a separate GroupSplit account. Sign out and use Sign in with Google, or link a different Gmail.",
+  manual_linking_disabled:
+    "Manual account linking is disabled in Supabase Auth settings.",
+  access_denied: "Google connection was cancelled before completing.",
+  oauth_failed: "Could not complete Google linking. Please try again.",
+};
+
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ link_error?: string }>;
+}) {
+  const [member, supabase, params] = await Promise.all([
+    requireAuthenticatedMember("/login?next=/settings"),
+    createSupabaseServerClient(),
+    searchParams,
+  ]);
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -30,6 +46,11 @@ export default async function SettingsPage() {
   const googleEmail =
     typeof googleIdentity?.identity_data?.email === "string"
       ? googleIdentity.identity_data.email
+      : null;
+  const linkCallbackError =
+    params.link_error
+      ? (LINK_ERROR_MESSAGES[params.link_error] ??
+        `Could not connect Google (${params.link_error.slice(0, 80)}).`)
       : null;
 
   return (
@@ -67,6 +88,7 @@ export default async function SettingsPage() {
       <ConnectGoogleCard
         isLinked={Boolean(googleIdentity)}
         linkedEmail={googleEmail}
+        callbackError={linkCallbackError}
       />
 
       {/* PIN security */}
