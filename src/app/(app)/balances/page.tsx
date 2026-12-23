@@ -37,24 +37,18 @@ export default async function BalancesPage() {
         description="Net totals by person."
       />
 
-      {/* Compact 2-col mobile summary row + full-width Net */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+      {/* To Give & To Receive summary */}
+      <div className="grid grid-cols-2 gap-3">
         <Card padding="md">
-          <p className="text-[11px] font-medium text-text-muted">To Give</p>
-          <p className="mt-1 text-lg sm:text-2xl font-semibold tabular-nums text-negative">
+          <p className="text-xs font-medium text-text-muted">To Give</p>
+          <p className="mt-1 text-xl sm:text-2xl font-semibold tabular-nums text-negative">
             {formatLKRMinor(byPerson.totalToGiveMinor)}
           </p>
         </Card>
         <Card padding="md">
-          <p className="text-[11px] font-medium text-text-muted">To Receive</p>
-          <p className="mt-1 text-lg sm:text-2xl font-semibold tabular-nums text-positive">
+          <p className="text-xs font-medium text-text-muted">To Receive</p>
+          <p className="mt-1 text-xl sm:text-2xl font-semibold tabular-nums text-positive">
             {formatLKRMinor(byPerson.totalToReceiveMinor)}
-          </p>
-        </Card>
-        <Card padding="md" className="col-span-2 sm:col-span-1 border-brand/25">
-          <p className="text-[11px] font-medium text-text-muted">Net Balance</p>
-          <p className="mt-1 text-xl sm:text-2xl font-semibold tabular-nums text-foreground">
-            {formatLKRMinor(byPerson.netMinor, { showSign: byPerson.netMinor !== 0 })}
           </p>
         </Card>
       </div>

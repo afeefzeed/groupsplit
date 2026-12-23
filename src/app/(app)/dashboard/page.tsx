@@ -68,10 +68,8 @@ export default async function DashboardPage() {
 
   const combinedToGiveMinor = snapshot.totalToGiveMinor + loanTotals.borrowedOutstandingMinor;
   const combinedToReceiveMinor = snapshot.totalToReceiveMinor + loanTotals.lentOutstandingMinor;
-  const combinedNetMinor = combinedToReceiveMinor - combinedToGiveMinor;
 
   const firstName = member.displayName.split(" ")[0] ?? member.displayName;
-  const isPositive = combinedNetMinor >= 0;
   const pendingClaimsCount = snapshot.settlements.filter(
     (s) => s.status === "pending" && s.to_user_id === member.id,
   ).length;
@@ -93,35 +91,10 @@ export default async function DashboardPage() {
         }
       />
 
-      {/* Mobile-first compact fintech balance hero */}
-      <section aria-label="Financial summary" className="grid grid-cols-2 gap-3 lg:grid-cols-12">
-        <Card
-          variant="elevated"
-          padding="lg"
-          className="col-span-2 lg:col-span-6 flex flex-col justify-between gap-3 border-brand/25"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
-              Net Balance
-            </span>
-            <Badge variant={combinedNetMinor === 0 ? "neutral" : isPositive ? "positive" : "negative"}>
-              {combinedNetMinor === 0
-                ? "Settled"
-                : isPositive
-                  ? "Owed to you"
-                  : "You owe"}
-            </Badge>
-          </div>
-          <p className="text-[34px] sm:text-[42px] font-semibold tracking-tight leading-none text-foreground tabular-nums">
-            {formatLKRMinor(combinedNetMinor, { showSign: combinedNetMinor !== 0 })}
-          </p>
-          <p className="text-xs text-text-muted">
-            {snapshot.groups.length} group{snapshot.groups.length === 1 ? "" : "s"} · Confirmed only
-          </p>
-        </Card>
-
-        <Link href="/balances" className="col-span-1 lg:col-span-3 block group focus-visible:outline-2 rounded-2xl">
-          <Card padding="md" className="h-full flex flex-col justify-between gap-2.5 transition-colors group-hover:border-border-strong">
+      {/* To Give & To Receive summary */}
+      <section aria-label="Financial summary" className="grid grid-cols-2 gap-3">
+        <Link href="/balances" className="block group focus-visible:outline-2 rounded-2xl">
+          <Card variant="elevated" padding="md" className="h-full flex flex-col justify-between gap-2.5 transition-colors group-hover:border-border-strong">
             <div className="flex items-center justify-between gap-1">
               <span className="text-xs font-medium text-text-secondary">
                 To Give
@@ -131,7 +104,7 @@ export default async function DashboardPage() {
               </span>
             </div>
             <div className="space-y-1">
-              <p className="text-lg sm:text-2xl font-semibold tracking-tight text-negative tabular-nums">
+              <p className="text-xl sm:text-3xl font-semibold tracking-tight text-negative tabular-nums">
                 {formatLKRMinor(combinedToGiveMinor)}
               </p>
               <p className="text-[10px] sm:text-[11px] text-text-muted tabular-nums leading-snug">
@@ -141,8 +114,8 @@ export default async function DashboardPage() {
           </Card>
         </Link>
 
-        <Link href="/balances" className="col-span-1 lg:col-span-3 block group focus-visible:outline-2 rounded-2xl">
-          <Card padding="md" className="h-full flex flex-col justify-between gap-2.5 transition-colors group-hover:border-border-strong">
+        <Link href="/balances" className="block group focus-visible:outline-2 rounded-2xl">
+          <Card variant="elevated" padding="md" className="h-full flex flex-col justify-between gap-2.5 transition-colors group-hover:border-border-strong">
             <div className="flex items-center justify-between gap-1">
               <span className="text-xs font-medium text-text-secondary">
                 To Receive
@@ -152,7 +125,7 @@ export default async function DashboardPage() {
               </span>
             </div>
             <div className="space-y-1">
-              <p className="text-lg sm:text-2xl font-semibold tracking-tight text-positive tabular-nums">
+              <p className="text-xl sm:text-3xl font-semibold tracking-tight text-positive tabular-nums">
                 {formatLKRMinor(combinedToReceiveMinor)}
               </p>
               <p className="text-[10px] sm:text-[11px] text-text-muted tabular-nums leading-snug">

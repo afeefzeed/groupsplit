@@ -25,12 +25,12 @@ export function MobileBottomNav({ member }: { member: AuthenticatedMember }) {
 
   return (
     <>
-      {/* Floating Hangout shortcut (bottom-left above mobile nav bar) */}
+      {/* Floating Hangout shortcut (bottom-right above mobile nav bar) */}
       {pathname !== "/hangouts" ? (
         <Link
           href="/hangouts?mode=friends"
           aria-label="New hangout"
-          className="fixed bottom-[calc(68px+env(safe-area-inset-bottom)+12px)] left-4 z-20 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand px-4 text-xs font-semibold text-brand-foreground shadow-lg ring-1 ring-border/20 transition-transform active:scale-95 lg:hidden"
+          className="fixed bottom-[calc(68px+env(safe-area-inset-bottom)+12px)] right-4 z-20 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand px-4 text-xs font-semibold text-brand-foreground shadow-lg ring-1 ring-border/20 transition-transform active:scale-95 lg:hidden"
         >
           <CalendarPlus className="h-4 w-4" />
           Hangout
