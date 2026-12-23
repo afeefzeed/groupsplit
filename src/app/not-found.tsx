@@ -14,7 +14,7 @@ export default function NotFound() {
         <EmptyState
           icon={<Compass className="h-6 w-6" />}
           title="Page not found"
-          description="The route you tried to open doesn't exist in this GroupSplit preview."
+          description="This page doesn't exist or may have been moved."
           action={
             <Link
               href="/dashboard"

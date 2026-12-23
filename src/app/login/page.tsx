@@ -60,10 +60,15 @@ async function LoginFormContainer({
           <div className="w-full border-t border-border" />
         </div>
         <div className="relative flex justify-center">
-          <span className="bg-card px-2.5 text-xs text-text-muted">or</span>
+          <span className="bg-surface-elevated px-2.5 text-xs text-text-muted">or</span>
         </div>
       </div>
-      <GoogleSignInButton nextPath={nextPath} disabled={!isConfigured} />
+      <div className="space-y-2">
+        <GoogleSignInButton nextPath={nextPath} disabled={!isConfigured} />
+        <p className="text-center text-[11px] text-text-muted">
+          New with Google? You&apos;ll choose a personal PIN after signing in.
+        </p>
+      </div>
     </div>
   );
 }
@@ -93,8 +98,7 @@ export default function LoginPage({
               Welcome back
             </h1>
             <p className="text-sm text-text-secondary leading-relaxed">
-              Sign in with your unique username and personal PIN to access your
-              groups and balances in LKR.
+              Split group bills, hangouts, and loans in LKR — no awkward math.
             </p>
           </div>
 
@@ -111,7 +115,7 @@ export default function LoginPage({
               <div className="w-full border-t border-border" />
             </div>
             <div className="relative flex justify-center">
-              <span className="bg-card px-2.5 text-xs text-text-muted">
+              <span className="bg-surface-elevated px-2.5 text-xs text-text-muted">
                 New to GroupSplit?
               </span>
             </div>
@@ -127,8 +131,7 @@ export default function LoginPage({
           <div className="flex items-start gap-2.5 rounded-xl bg-surface-muted p-3 text-xs text-text-secondary">
             <ShieldCheck className="h-4 w-4 shrink-0 text-brand mt-0.5" />
             <p className="leading-relaxed">
-              Protected by Supabase Auth, server-side scrypt PIN hashing, and
-              automatic brute-force lockout.
+              Your PIN is encrypted and protected against repeated wrong attempts.
             </p>
           </div>
         </Card>

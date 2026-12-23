@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { AlertCircle, ShieldAlert } from "lucide-react";
+import { PinInput } from "@/components/auth/pin-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { loginAction, type ActionState } from "@/lib/auth/actions";
@@ -61,27 +62,22 @@ export function LoginForm({
         disabled={!isConfigured || isPending}
       />
 
-      <Input
+      <PinInput
         name="pin"
         label="PIN"
-        type="password"
-        inputMode="numeric"
-        pattern="[0-9]{4,6}"
-        maxLength={6}
+        labelRight={
+          <Link
+            href="/forgot-pin"
+            className="text-xs font-medium text-brand hover:underline"
+          >
+            Forgot your PIN?
+          </Link>
+        }
         placeholder="4–6 digit PIN"
         autoComplete="current-password"
         required
         disabled={!isConfigured || isPending}
       />
-
-      <div className="flex justify-end">
-        <Link
-          href="/forgot-pin"
-          className="inline-flex min-h-11 items-center text-xs font-medium text-brand hover:underline"
-        >
-          Forgot your PIN?
-        </Link>
-      </div>
 
       <Button
         type="submit"

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { AlertCircle, CheckCircle2, ShieldAlert } from "lucide-react";
+import { PinInput } from "@/components/auth/pin-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { registerAction, type ActionState } from "@/lib/auth/actions";
@@ -73,28 +74,20 @@ export function RegisterForm({ isConfigured }: { isConfigured: boolean }) {
         disabled={!isConfigured || isPending}
       />
 
-      <Input
+      <PinInput
         name="pin"
         label="Create your PIN"
-        type="password"
-        inputMode="numeric"
-        pattern="[0-9]{4,6}"
-        maxLength={6}
         placeholder="4–6 digits"
         autoComplete="new-password"
-        helperText="Only you choose your PIN. Group admins can never view or set it."
+        helperText="Only you choose your PIN. Admins can never view or reset it."
         required
         error={state.fieldErrors?.pin}
         disabled={!isConfigured || isPending}
       />
 
-      <Input
+      <PinInput
         name="confirmPin"
         label="Confirm PIN"
-        type="password"
-        inputMode="numeric"
-        pattern="[0-9]{4,6}"
-        maxLength={6}
         placeholder="Re-enter your PIN"
         autoComplete="new-password"
         required

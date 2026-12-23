@@ -32,13 +32,12 @@ export default function RegisterPage() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-6">
         <Card variant="elevated" padding="lg" className="space-y-5">
           <div className="space-y-2">
-            <Badge variant="brand">One persistent account</Badge>
+            <Badge variant="brand">Free account</Badge>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
               Create your account
             </h1>
             <p className="text-sm text-text-secondary leading-relaxed">
-              Use one GroupSplit account across every group you join. You choose
-              and own your own PIN.
+              Track shared expenses, hangouts, and loans across all your groups in LKR.
             </p>
           </div>
 
@@ -49,35 +48,44 @@ export default function RegisterPage() {
               <div className="w-full border-t border-border" />
             </div>
             <div className="relative flex justify-center">
-              <span className="bg-card px-2.5 text-xs text-text-muted">or</span>
+              <span className="bg-surface-elevated px-2.5 text-xs text-text-muted">or</span>
             </div>
           </div>
 
-          <GoogleSignInButton
-            disabled={!isConfigured}
-            label="Sign up with Google"
-          />
+          <div className="space-y-2">
+            <GoogleSignInButton
+              disabled={!isConfigured}
+              label="Sign up with Google"
+            />
+            <p className="text-center text-[11px] text-text-muted">
+              You&apos;ll pick a personal PIN right after connecting Google.
+            </p>
+          </div>
 
           <div className="flex items-start gap-2.5 rounded-xl bg-surface-muted p-3 text-xs text-text-secondary">
             <ShieldCheck className="h-4 w-4 shrink-0 text-brand mt-0.5" />
             <p className="leading-relaxed">
-              Your PIN is hashed server-side with scrypt and stored separately
-              from your profile. Group invitation codes are never used to log
-              in.
+              Your PIN is encrypted privately — no one else can ever see or change it.
             </p>
           </div>
 
-          <div className="pt-1 text-center">
-            <p className="text-xs text-text-muted mb-2">
-              Already have a GroupSplit account?
-            </p>
-            <Link
-              href="/login"
-              className={buttonClasses({ variant: "soft", fullWidth: true })}
-            >
-              Sign in instead
-            </Link>
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center" aria-hidden="true">
+              <div className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-surface-elevated px-2.5 text-xs text-text-muted">
+                Already have an account?
+              </span>
+            </div>
           </div>
+
+          <Link
+            href="/login"
+            className={buttonClasses({ variant: "soft", fullWidth: true })}
+          >
+            Sign in instead
+          </Link>
         </Card>
       </main>
       <AppFooter className="mt-auto" />
