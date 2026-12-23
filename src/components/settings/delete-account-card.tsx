@@ -16,14 +16,20 @@ const initialState: ActionState = { status: "idle" };
 export interface DeleteAccountCardProps {
   totalToGiveMinor: number;
   totalToReceiveMinor: number;
+  loanToGiveMinor: number;
+  loanToReceiveMinor: number;
   pendingCount: number;
+  pendingLoanRepaymentCount: number;
   soloAdminGroupNames: string[];
 }
 
 export function DeleteAccountCard({
   totalToGiveMinor,
   totalToReceiveMinor,
+  loanToGiveMinor,
+  loanToReceiveMinor,
   pendingCount,
+  pendingLoanRepaymentCount,
   soloAdminGroupNames,
 }: DeleteAccountCardProps) {
   const [open, setOpen] = useState(false);
@@ -33,8 +39,9 @@ export function DeleteAccountCard({
     initialState,
   );
 
-  const hasBalances = totalToGiveMinor > 0 || totalToReceiveMinor > 0;
-  const hasPending = pendingCount > 0;
+  const hasLoans = loanToGiveMinor > 0 || loanToReceiveMinor > 0;
+  const hasBalances = totalToGiveMinor > 0 || totalToReceiveMinor > 0 || hasLoans;
+  const hasPending = pendingCount > 0 || pendingLoanRepaymentCount > 0;
   const hasSoloAdmin = soloAdminGroupNames.length > 0;
   const canDelete = !hasBalances && !hasPending && !hasSoloAdmin;
 
@@ -100,7 +107,7 @@ export function DeleteAccountCard({
 
           <li className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-2 text-text-secondary">
-              {!hasPending ? (
+              {pendingCount === 0 ? (
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-positive" />
               ) : (
                 <AlertCircle className="h-4 w-4 shrink-0 text-negative" />
@@ -109,12 +116,44 @@ export function DeleteAccountCard({
             </span>
             <span
               className={`font-semibold tabular-nums ${
-                !hasPending ? "text-positive" : "text-negative"
+                pendingCount === 0 ? "text-positive" : "text-negative"
               }`}
             >
               {pendingCount}
             </span>
           </li>
+
+          <li className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-text-secondary">
+              {loanToGiveMinor === 0 && loanToReceiveMinor === 0 ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-positive" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0 text-negative" />
+              )}
+              Active personal loans
+            </span>
+            <span
+              className={`font-semibold tabular-nums ${
+                loanToGiveMinor === 0 && loanToReceiveMinor === 0
+                  ? "text-positive"
+                  : "text-negative"
+              }`}
+            >
+              {formatLKRMinor(loanToGiveMinor + loanToReceiveMinor)}
+            </span>
+          </li>
+
+          {pendingLoanRepaymentCount > 0 ? (
+            <li className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-text-secondary">
+                <AlertCircle className="h-4 w-4 shrink-0 text-negative" />
+                Pending loan repayments
+              </span>
+              <span className="font-semibold tabular-nums text-negative">
+                {pendingLoanRepaymentCount}
+              </span>
+            </li>
+          ) : null}
 
           {hasSoloAdmin ? (
             <li className="flex items-start gap-2 pt-1 text-negative">

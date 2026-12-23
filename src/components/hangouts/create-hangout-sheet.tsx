@@ -12,6 +12,7 @@ import {
   type HangoutActionState,
 } from "@/lib/hangouts/actions";
 import { cn } from "@/lib/utils/cn";
+import { getTodaySLDate } from "@/lib/utils/date";
 
 const initialState: HangoutActionState = { status: "idle" };
 
@@ -49,7 +50,12 @@ export function CreateHangoutSheetButton({
   const [selectedGroupId, setSelectedGroupId] = useState(
     defaultGroupId ?? groups[0]?.id ?? "",
   );
-  const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState<string[]>([]);
+  const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState<string[]>(
+    () => {
+      const initial = groups.find((g) => g.id === (defaultGroupId ?? groups[0]?.id ?? ""));
+      return initial ? initial.members.map((m) => m.id) : [];
+    },
+  );
   const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>(
     defaultSelectedFriendIds ?? [],
   );
@@ -64,7 +70,7 @@ export function CreateHangoutSheetButton({
   );
 
   const activeGroup = groups.find((g) => g.id === selectedGroupId);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodaySLDate();
   const isPending = mode === "group" ? isGroupPending : isFriendsPending;
   const activeState = mode === "group" ? groupState : friendsState;
   const canOpen = groups.length > 0 || friends.length > 0;
@@ -164,8 +170,10 @@ export function CreateHangoutSheetButton({
                   label="Group"
                   value={selectedGroupId}
                   onChange={(e) => {
-                    setSelectedGroupId(e.target.value);
-                    setSelectedGroupMemberIds([]);
+                    const nextId = e.target.value;
+                    setSelectedGroupId(nextId);
+                    const nextGroup = groups.find((g) => g.id === nextId);
+                    setSelectedGroupMemberIds(nextGroup ? nextGroup.members.map((m) => m.id) : []);
                   }}
                   required
                 >
@@ -209,9 +217,27 @@ export function CreateHangoutSheetButton({
                 />
 
                 <div className="space-y-2">
-                  <p className="text-sm font-medium text-foreground">
-                    Select participants ({selectedGroupMemberIds.length} selected)
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-foreground">
+                      Select participants ({selectedGroupMemberIds.length} selected)
+                    </p>
+                    {(activeGroup?.members?.length ?? 0) > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allIds = (activeGroup?.members ?? []).map((m) => m.id);
+                          setSelectedGroupMemberIds(
+                            selectedGroupMemberIds.length === allIds.length ? [] : allIds,
+                          );
+                        }}
+                        className="text-xs font-medium text-brand hover:underline"
+                      >
+                        {selectedGroupMemberIds.length === (activeGroup?.members?.length ?? 0)
+                          ? "Clear all"
+                          : "Select all"}
+                      </button>
+                    ) : null}
+                  </div>
                   <p className="text-xs text-text-muted">
                     Only selected participants will share expenses for this hangout.
                   </p>

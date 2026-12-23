@@ -29,14 +29,9 @@ export default async function HangoutsPage({
     createSupabaseServerClient(),
     searchParams,
   ]);
-  const [snapshot, friendsRes, friendsHangoutsRes] = await Promise.all([
+  const [snapshot, friendsRes] = await Promise.all([
     loadUserLedgerSnapshot(member.id),
     supabase.rpc("get_my_friendships"),
-    supabase
-      .from("hangouts")
-      .select("id, title, location, occurred_on, status, hangout_type, group_id")
-      .is("group_id", null)
-      .order("occurred_on", { ascending: false }),
   ]);
 
   const acceptedFriends = ((friendsRes.data ?? []) as FriendListItem[])
@@ -53,7 +48,8 @@ export default async function HangoutsPage({
         .map((f) => f.id)
     : [];
 
-  const friendsHangouts = (friendsHangoutsRes.error ? [] : (friendsHangoutsRes.data ?? []));
+  const friendsHangouts = snapshot.hangouts.filter((h) => !h.group_id);
+  const groupHangouts = snapshot.hangouts.filter((h) => Boolean(h.group_id));
 
   const groupOptions: HangoutGroupOption[] = snapshot.groups.map((g) => {
     const memberIds = snapshot.groupMemberIdsMap.get(g.id) ?? [];
@@ -72,7 +68,7 @@ export default async function HangoutsPage({
     };
   });
 
-  const hasAnyHangout = snapshot.hangouts.length > 0 || friendsHangouts.length > 0;
+  const hasAnyHangout = friendsHangouts.length > 0 || groupHangouts.length > 0;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -154,6 +150,15 @@ export default async function HangoutsPage({
                           </span>
                         ) : null}
                       </div>
+
+                      <div className="flex items-center justify-between border-t border-border/70 pt-2.5 text-sm">
+                        <span className="text-xs text-text-muted">
+                          {h.participantCount} participant{h.participantCount === 1 ? "" : "s"}
+                        </span>
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {formatLKRMinor(h.totalMinor)}
+                        </span>
+                      </div>
                     </Card>
                   </Link>
                 ))}
@@ -162,16 +167,16 @@ export default async function HangoutsPage({
           ) : null}
 
           {/* Group hangouts section */}
-          {snapshot.hangouts.length > 0 ? (
+          {groupHangouts.length > 0 ? (
             <section className="space-y-3">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-text-muted" />
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-text-secondary">
-                  Group Hangouts ({snapshot.hangouts.length})
+                  Group Hangouts ({groupHangouts.length})
                 </h2>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {snapshot.hangouts.map((h) => (
+                {groupHangouts.map((h) => (
                   <Link key={h.id} href={`/hangouts/${h.id}`}>
                     <Card variant="interactive" padding="md" className="space-y-3 h-full">
                       <div className="flex items-start justify-between gap-2">

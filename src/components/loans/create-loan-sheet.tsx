@@ -8,6 +8,7 @@ import { Select, Textarea } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { createLoanAction, type LoanActionState } from "@/lib/loans/actions";
 import { cn } from "@/lib/utils/cn";
+import { getTodaySLDate } from "@/lib/utils/date";
 
 const initialState: LoanActionState = { status: "idle" };
 
@@ -37,7 +38,7 @@ export function CreateLoanSheetButton({
   const [friendId, setFriendId] = useState(defaultFriendId ?? friends[0]?.id ?? "");
   const [state, formAction, isPending] = useActionState(createLoanAction, initialState);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodaySLDate();
   const selectedFriend = friends.find((f) => f.id === friendId);
 
   return (

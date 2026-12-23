@@ -6,6 +6,9 @@ import {
   isSupabaseServerConfigured,
 } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getInitials } from "@/lib/utils/initials";
+
+export { getInitials };
 
 export interface AuthenticatedMember {
   id: string;
@@ -16,16 +19,6 @@ export interface AuthenticatedMember {
   initials: string;
   /** True only when a `public.credentials` row exists for this user (never exposes pin_hash). */
   hasPin: boolean;
-}
-
-export function getInitials(displayName: string): string {
-  const words = displayName
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length === 0) return "GS";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0] ?? ""}${words[words.length - 1][0] ?? ""}`.toUpperCase();
 }
 
 /**

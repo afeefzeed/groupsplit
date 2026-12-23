@@ -262,10 +262,16 @@ export const loadUserLedgerSnapshot = cache(async function loadUserLedgerSnapsho
     }
   }
 
+  const nameOf = (uid: string) =>
+    profileMap.get(uid)?.display_name ?? "Member";
+
+  const labelOfGroup = (groupId: string | null | undefined) =>
+    groupId ? (groupNameMap.get(groupId) ?? "Friends hangout") : "Friends hangout";
+
   const hangouts: LiveHangoutSummary[] = rawHangouts.map((h) => ({
     id: h.id,
     group_id: h.group_id,
-    group_name: groupNameMap.get(h.group_id) ?? "Group",
+    group_name: labelOfGroup(h.group_id),
     title: h.title,
     description: h.description,
     location: h.location,
@@ -275,12 +281,9 @@ export const loadUserLedgerSnapshot = cache(async function loadUserLedgerSnapsho
     totalMinor: hangoutTotals.get(h.id) ?? 0,
   }));
 
-  const nameOf = (uid: string) =>
-    profileMap.get(uid)?.display_name ?? "Member";
-
   const enrich = (d: (typeof pairwise)[number]): EnrichedDebt => ({
     ...d,
-    groupName: groupNameMap.get(d.groupId) ?? "Group",
+    groupName: labelOfGroup(d.groupId),
     fromName: nameOf(d.fromUserId),
     toName: nameOf(d.toUserId),
   });
@@ -288,7 +291,7 @@ export const loadUserLedgerSnapshot = cache(async function loadUserLedgerSnapsho
   const settlements: LiveSettlementItem[] = rawSettlements.map((s) => ({
     id: s.id,
     group_id: s.group_id,
-    group_name: groupNameMap.get(s.group_id) ?? "Group",
+    group_name: labelOfGroup(s.group_id),
     from_user_id: s.from_user_id,
     from_name: nameOf(s.from_user_id),
     to_user_id: s.to_user_id,
@@ -302,7 +305,7 @@ export const loadUserLedgerSnapshot = cache(async function loadUserLedgerSnapsho
   const activities: LiveActivityItem[] = rawActivities.map((a) => ({
     id: a.id,
     group_id: a.group_id,
-    group_name: groupNameMap.get(a.group_id) ?? "Group",
+    group_name: labelOfGroup(a.group_id),
     entity_type: a.entity_type,
     action: a.action,
     metadata: (a.metadata ?? {}) as Record<string, unknown>,

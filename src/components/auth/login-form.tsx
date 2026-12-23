@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ShieldAlert } from "lucide-react";
 import { PinInput } from "@/components/auth/pin-input";
@@ -17,6 +17,7 @@ export function LoginForm({
   nextPath?: string;
   isConfigured: boolean;
 }) {
+  const [username, setUsername] = useState("");
   const [state, formAction, isPending] = useActionState(
     loginAction,
     initialState,
@@ -54,6 +55,8 @@ export function LoginForm({
         name="username"
         label="Username"
         placeholder="e.g., afeef"
+        value={username}
+        onChange={(e) => setUsername(e.target.value)}
         autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"

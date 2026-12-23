@@ -15,6 +15,7 @@ import {
   createExpenseAction,
   type ExpenseActionState,
 } from "@/lib/expenses/actions";
+import { getTodaySLDate } from "@/lib/utils/date";
 
 const initialState: ExpenseActionState = { status: "idle" };
 
@@ -38,7 +39,7 @@ export function AddExpenseSheetButton({
     initialState,
   );
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodaySLDate();
   const showSuccess = state.status === "success" && !dismissedSuccess;
 
   const sharePreview = useMemo(() => {

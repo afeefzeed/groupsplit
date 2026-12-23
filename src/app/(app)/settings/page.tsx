@@ -14,6 +14,11 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { loadUserLedgerSnapshot } from "@/lib/data/live-queries";
+import {
+  calculatePersonalLoanTotals,
+  type LoanRecord,
+  type LoanRepaymentRecord,
+} from "@/lib/domain/loans";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = {
@@ -44,10 +49,45 @@ export default async function SettingsPage({
       data: { user },
     },
     snapshot,
+    loansRes,
+    repaymentsRes,
   ] = await Promise.all([
     supabase.auth.getUser(),
     loadUserLedgerSnapshot(member.id),
+    supabase
+      .from("personal_loans")
+      .select("id, lender_user_id, borrower_user_id, principal_lkr_minor, status"),
+    supabase
+      .from("loan_repayments")
+      .select("id, loan_id, amount_lkr_minor, status"),
   ]);
+
+  const loanRecords: LoanRecord[] = loansRes.error
+    ? []
+    : (loansRes.data ?? []).map((l) => ({
+        id: l.id,
+        lenderUserId: l.lender_user_id,
+        borrowerUserId: l.borrower_user_id,
+        principalMinor: Number(l.principal_lkr_minor),
+        status: l.status as LoanRecord["status"],
+      }));
+  const repaymentRecords: LoanRepaymentRecord[] = repaymentsRes.error
+    ? []
+    : (repaymentsRes.data ?? []).map((r) => ({
+        id: r.id,
+        loanId: r.loan_id,
+        amountMinor: Number(r.amount_lkr_minor),
+        status: r.status as LoanRepaymentRecord["status"],
+      }));
+  const loanTotals = calculatePersonalLoanTotals(
+    member.id,
+    loanRecords,
+    repaymentRecords,
+  );
+  const myLoanIds = new Set(loanRecords.map((l) => l.id));
+  const pendingLoanRepaymentCount = repaymentRecords.filter(
+    (r) => r.status === "pending" && myLoanIds.has(r.loanId),
+  ).length;
 
   const pendingSettlementCount = snapshot.settlements.filter(
     (s) =>
@@ -115,7 +155,7 @@ export default async function SettingsPage({
             <div className="min-w-0">
               <CardTitle className="truncate">{member.displayName}</CardTitle>
               <CardDescription className="truncate">
-                One persistent account across all groups
+                Active across all groups
               </CardDescription>
             </div>
           </div>
@@ -215,11 +255,14 @@ export default async function SettingsPage({
         <SignOutButton fullWidth />
       </Card>
 
-      {/* Account deletion (requires LKR 0.00 across all groups) */}
+      {/* Account deletion (requires LKR 0.00 across all groups & loans) */}
       <DeleteAccountCard
         totalToGiveMinor={snapshot.totalToGiveMinor}
         totalToReceiveMinor={snapshot.totalToReceiveMinor}
+        loanToGiveMinor={loanTotals.borrowedOutstandingMinor}
+        loanToReceiveMinor={loanTotals.lentOutstandingMinor}
         pendingCount={pendingSettlementCount}
+        pendingLoanRepaymentCount={pendingLoanRepaymentCount}
         soloAdminGroupNames={soloAdminGroupNames}
       />
     </div>

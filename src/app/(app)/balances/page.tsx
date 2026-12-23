@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, MessageCircle, Scale } from "lucide-react";
 import { MarkAsPaidButton } from "@/components/balances/mark-paid-sheet";
 import { PageHeader } from "@/components/layout/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
@@ -28,7 +29,8 @@ export default async function BalancesPage() {
   const usernameOf = (uid: string) =>
     snapshot.profileMap.get(uid)?.username ?? "member";
   const groupNameOf = (gid: string) =>
-    snapshot.groupNameMap.get(gid) ?? "Group";
+    snapshot.groupNameMap.get(gid) ?? "Friends hangout";
+  const isRealGroup = (gid: string) => Boolean(gid) && snapshot.groupNameMap.has(gid);
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -90,11 +92,16 @@ export default async function BalancesPage() {
                       maxAmountMinor: Math.abs(g.signedMinor),
                     }));
 
-                  const hasPendingClaim = snapshot.settlements.some(
+                  const pendingClaims = snapshot.settlements.filter(
                     (s) =>
                       s.status === "pending" &&
                       s.from_user_id === member.id &&
                       s.to_user_id === person.personId,
+                  );
+                  const hasPendingClaim = pendingClaims.length > 0;
+                  const pendingTotalMinor = pendingClaims.reduce(
+                    (sum, s) => sum + s.amount_lkr_minor,
+                    0,
                   );
 
                   return (
@@ -104,9 +111,16 @@ export default async function BalancesPage() {
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {personName}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm font-semibold text-foreground">
+                              {personName}
+                            </p>
+                            {hasPendingClaim ? (
+                              <Badge variant="brand">
+                                Pending {formatLKRMinor(pendingTotalMinor)}
+                              </Badge>
+                            ) : null}
+                          </div>
                           <p className="text-xs text-text-muted truncate">
                             @{usernameOf(person.personId)}
                           </p>
@@ -131,7 +145,7 @@ export default async function BalancesPage() {
                           {person.groups.map((slice) => (
                             <Link
                               key={slice.groupId}
-                              href={`/groups/${slice.groupId}`}
+                              href={isRealGroup(slice.groupId) ? `/groups/${slice.groupId}` : "/hangouts"}
                               className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[11px] text-text-secondary hover:text-foreground transition-colors"
                             >
                               <span>{groupNameOf(slice.groupId)}</span>
@@ -208,7 +222,7 @@ export default async function BalancesPage() {
                         {person.groups.map((slice) => (
                           <Link
                             key={slice.groupId}
-                            href={`/groups/${slice.groupId}`}
+                            href={isRealGroup(slice.groupId) ? `/groups/${slice.groupId}` : "/hangouts"}
                             className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[11px] text-text-secondary hover:text-foreground transition-colors"
                           >
                             <span>{groupNameOf(slice.groupId)}</span>
