@@ -157,10 +157,10 @@ export default async function FriendsPage() {
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-text-muted sm:hidden" />
                 </Link>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   <Link
                     href={`/loans?friend=${encodeURIComponent(friend.username)}`}
-                    className={buttonClasses({ variant: "soft", size: "sm" })}
+                    className={buttonClasses({ variant: "soft", size: "sm", className: "min-h-11" })}
                   >
                     <HandCoins className="h-3.5 w-3.5" />
                     + Loan

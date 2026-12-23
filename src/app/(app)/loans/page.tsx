@@ -140,20 +140,20 @@ export default async function LoansPage({
               {loan.status.replaceAll("_", " ")}
             </Badge>
           </div>
-          <div className="grid grid-cols-3 gap-2 border-t border-border/60 pt-2 text-[11px]">
-            <div>
+          <div className="grid grid-cols-1 gap-1.5 border-t border-border/60 pt-2 text-xs sm:grid-cols-3 sm:gap-2 sm:text-[11px]">
+            <div className="flex items-center justify-between sm:block">
               <p className="text-text-muted">Original</p>
               <p className="font-semibold tabular-nums text-foreground">
                 {formatLKRMinor(b.principalMinor)}
               </p>
             </div>
-            <div>
+            <div className="flex items-center justify-between sm:block">
               <p className="text-text-muted">Repaid</p>
               <p className="font-semibold tabular-nums text-positive">
                 {formatLKRMinor(b.confirmedRepaidMinor)}
               </p>
             </div>
-            <div>
+            <div className="flex items-center justify-between sm:block">
               <p className="text-text-muted">Outstanding</p>
               <p className={`font-semibold tabular-nums ${isLent ? "text-positive" : "text-negative"}`}>
                 {formatLKRMinor(b.outstandingMinor)}
@@ -224,20 +224,20 @@ export default async function LoansPage({
               </span>
             </CardHeader>
 
-            <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-muted/50 p-3 text-xs">
-              <div>
+            <div className="grid grid-cols-1 gap-1.5 rounded-xl bg-surface-muted/50 p-3 text-xs sm:grid-cols-3 sm:gap-2">
+              <div className="flex items-center justify-between sm:block">
                 <p className="text-text-muted">Lent</p>
                 <p className="font-semibold tabular-nums text-foreground">
                   {formatLKRMinor(totals.lentPrincipalMinor)}
                 </p>
               </div>
-              <div>
+              <div className="flex items-center justify-between sm:block">
                 <p className="text-text-muted">Repaid</p>
                 <p className="font-semibold tabular-nums text-positive">
                   {formatLKRMinor(totals.lentRepaidMinor)}
                 </p>
               </div>
-              <div>
+              <div className="flex items-center justify-between sm:block">
                 <p className="text-text-muted">Outstanding</p>
                 <p className="font-semibold tabular-nums text-positive">
                   {formatLKRMinor(totals.lentOutstandingMinor)}
@@ -268,20 +268,20 @@ export default async function LoansPage({
               </span>
             </CardHeader>
 
-            <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-muted/50 p-3 text-xs">
-              <div>
+            <div className="grid grid-cols-1 gap-1.5 rounded-xl bg-surface-muted/50 p-3 text-xs sm:grid-cols-3 sm:gap-2">
+              <div className="flex items-center justify-between sm:block">
                 <p className="text-text-muted">Borrowed</p>
                 <p className="font-semibold tabular-nums text-foreground">
                   {formatLKRMinor(totals.borrowedPrincipalMinor)}
                 </p>
               </div>
-              <div>
+              <div className="flex items-center justify-between sm:block">
                 <p className="text-text-muted">Repaid</p>
                 <p className="font-semibold tabular-nums text-positive">
                   {formatLKRMinor(totals.borrowedRepaidMinor)}
                 </p>
               </div>
-              <div>
+              <div className="flex items-center justify-between sm:block">
                 <p className="text-text-muted">Outstanding</p>
                 <p className="font-semibold tabular-nums text-negative">
                   {formatLKRMinor(totals.borrowedOutstandingMinor)}
