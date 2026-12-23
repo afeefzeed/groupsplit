@@ -142,6 +142,7 @@ export default async function FriendsPage() {
               >
                 <Link
                   href={`/friends/${encodeURIComponent(friend.username)}`}
+                  prefetch={true}
                   className="flex min-h-11 items-center gap-3 min-w-0 flex-1 rounded-xl p-1 -m-1 hover:bg-surface-muted transition-colors"
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand-soft-foreground">

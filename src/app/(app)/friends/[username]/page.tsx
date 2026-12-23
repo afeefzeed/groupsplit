@@ -62,9 +62,19 @@ export default async function FriendProfilePage({
     notFound();
   }
 
-  const [member, supabase] = await Promise.all([
+  const supabase = await createSupabaseServerClient();
+
+  // Run auth check, friendships lookup, and RLS-scoped loans queries in PARALLEL
+  // (eliminates 2 sequential Supabase network round-trips on every tap).
+  const [member, friendshipsRes, loansRes, repaymentsRes] = await Promise.all([
     requireAuthenticatedMember(`/login?next=${encodeURIComponent(`/friends/${targetUsername}`)}`),
-    createSupabaseServerClient(),
+    supabase.rpc("get_my_friendships"),
+    supabase
+      .from("personal_loans")
+      .select("id, lender_user_id, borrower_user_id, principal_lkr_minor, status"),
+    supabase
+      .from("loan_repayments")
+      .select("id, loan_id, amount_lkr_minor, status"),
   ]);
 
   // Prevent viewing own username via friend profile route
@@ -72,9 +82,7 @@ export default async function FriendProfilePage({
     notFound();
   }
 
-  // Authoritative authorization: only allow viewing users returned by caller's
-  // own `get_my_friendships()` RPC (prevents IDOR & unauthorised profile snooping).
-  const { data: friendshipRows, error: rpcError } = await supabase.rpc("get_my_friendships");
+  const { data: friendshipRows, error: rpcError } = friendshipsRes;
   const migrationPending =
     rpcError?.code === "PGRST202" ||
     rpcError?.message?.toLowerCase().includes("could not find the function");
@@ -112,19 +120,8 @@ export default async function FriendProfilePage({
 
   const isAccepted = relation.status === "accepted";
 
-  // Load caller's own RLS-scoped financial snapshot + personal loans with this friend
-  const [snapshot, loansRes, repaymentsRes] = await Promise.all([
-    loadUserLedgerSnapshot(member.id),
-    supabase
-      .from("personal_loans")
-      .select("id, lender_user_id, borrower_user_id, principal_lkr_minor, status")
-      .or(
-        `and(lender_user_id.eq.${member.id},borrower_user_id.eq.${relation.friend_user_id}),and(lender_user_id.eq.${relation.friend_user_id},borrower_user_id.eq.${member.id})`,
-      ),
-    supabase
-      .from("loan_repayments")
-      .select("id, loan_id, amount_lkr_minor, status"),
-  ]);
+  // Load caller's own RLS-scoped ledger snapshot (request-cached)
+  const snapshot = await loadUserLedgerSnapshot(member.id);
 
   const byPerson = aggregateBalancesByPerson(member.id, snapshot.debts);
 
@@ -140,13 +137,19 @@ export default async function FriendProfilePage({
 
   const loanRecords: LoanRecord[] = loansRes.error
     ? []
-    : (loansRes.data ?? []).map((l) => ({
-        id: l.id,
-        lenderUserId: l.lender_user_id,
-        borrowerUserId: l.borrower_user_id,
-        principalMinor: Number(l.principal_lkr_minor),
-        status: l.status as LoanRecord["status"],
-      }));
+    : (loansRes.data ?? [])
+        .filter(
+          (l) =>
+            (l.lender_user_id === member.id && l.borrower_user_id === relation.friend_user_id) ||
+            (l.lender_user_id === relation.friend_user_id && l.borrower_user_id === member.id),
+        )
+        .map((l) => ({
+          id: l.id,
+          lenderUserId: l.lender_user_id,
+          borrowerUserId: l.borrower_user_id,
+          principalMinor: Number(l.principal_lkr_minor),
+          status: l.status as LoanRecord["status"],
+        }));
   const repaymentRecords: LoanRepaymentRecord[] = repaymentsRes.error
     ? []
     : (repaymentsRes.data ?? []).map((r) => ({
