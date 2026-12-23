@@ -192,3 +192,77 @@ export function getPersonalBalanceViews(
     netMinor: totalToReceiveMinor - totalToGiveMinor,
   };
 }
+
+export interface PersonGroupSlice {
+  groupId: string;
+  /** Signed minor units from currentUser's perspective: + means person owes you, - means you owe person. */
+  signedMinor: number;
+}
+
+export interface PersonNetBalance {
+  personId: string;
+  /** Net amount from currentUser's perspective: + means person owes you, - means you owe person. */
+  netMinor: number;
+  groups: PersonGroupSlice[];
+}
+
+/**
+ * Aggregates pairwise group debts into ONE net row per person across all groups,
+ * while preserving the underlying per-group slices for auditable settlement actions.
+ */
+export function aggregateBalancesByPerson(
+  currentUserId: string,
+  debts: readonly PairwiseDebt[],
+): {
+  iHaveToGiveByPerson: PersonNetBalance[];
+  theyHaveToGiveMeByPerson: PersonNetBalance[];
+  totalToGiveMinor: number;
+  totalToReceiveMinor: number;
+  netMinor: number;
+} {
+  const byPerson = new Map<string, PersonGroupSlice[]>();
+
+  for (const debt of debts) {
+    if (debt.fromUserId === currentUserId) {
+      const slices = byPerson.get(debt.toUserId) ?? [];
+      slices.push({ groupId: debt.groupId, signedMinor: -debt.amountMinor });
+      byPerson.set(debt.toUserId, slices);
+    } else if (debt.toUserId === currentUserId) {
+      const slices = byPerson.get(debt.fromUserId) ?? [];
+      slices.push({ groupId: debt.groupId, signedMinor: debt.amountMinor });
+      byPerson.set(debt.fromUserId, slices);
+    }
+  }
+
+  const iHaveToGiveByPerson: PersonNetBalance[] = [];
+  const theyHaveToGiveMeByPerson: PersonNetBalance[] = [];
+
+  for (const [personId, groups] of byPerson.entries()) {
+    const netMinor = groups.reduce((sum, g) => sum + g.signedMinor, 0);
+    if (netMinor < 0) {
+      iHaveToGiveByPerson.push({ personId, netMinor, groups });
+    } else if (netMinor > 0) {
+      theyHaveToGiveMeByPerson.push({ personId, netMinor, groups });
+    }
+  }
+
+  iHaveToGiveByPerson.sort((a, b) => a.netMinor - b.netMinor);
+  theyHaveToGiveMeByPerson.sort((a, b) => b.netMinor - a.netMinor);
+
+  const totalToGiveMinor = iHaveToGiveByPerson.reduce(
+    (sum, p) => sum + Math.abs(p.netMinor),
+    0,
+  );
+  const totalToReceiveMinor = theyHaveToGiveMeByPerson.reduce(
+    (sum, p) => sum + p.netMinor,
+    0,
+  );
+
+  return {
+    iHaveToGiveByPerson,
+    theyHaveToGiveMeByPerson,
+    totalToGiveMinor,
+    totalToReceiveMinor,
+    netMinor: totalToReceiveMinor - totalToGiveMinor,
+  };
+}

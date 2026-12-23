@@ -20,6 +20,7 @@ import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { loadUserLedgerSnapshot } from "@/lib/data/live-queries";
 import { formatLKRMinor } from "@/lib/domain/money";
 import { cn } from "@/lib/utils/cn";
+import { formatSLDate } from "@/lib/utils/date";
 
 export const metadata = {
   title: "Dashboard",
@@ -268,7 +269,7 @@ export default async function DashboardPage() {
                       {a.action.replaceAll("_", " ")}
                     </p>
                     <p className="text-xs text-text-muted">
-                      {a.group_name} · {new Date(a.created_at).toLocaleDateString("en-LK")}
+                      {a.group_name} · {formatSLDate(a.created_at)}
                     </p>
                   </li>
                 ))}

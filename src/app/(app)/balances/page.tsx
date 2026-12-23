@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, Scale } from "lucide-react";
 import { MarkAsPaidButton } from "@/components/balances/mark-paid-sheet";
 import { PageHeader } from "@/components/layout/page-header";
@@ -5,6 +6,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { loadUserLedgerSnapshot } from "@/lib/data/live-queries";
+import { aggregateBalancesByPerson } from "@/lib/domain/balances";
 import { formatLKRMinor } from "@/lib/domain/money";
 
 export const metadata = {
@@ -15,15 +17,24 @@ export default async function BalancesPage() {
   const member = await requireAuthenticatedMember("/login?next=/balances");
   const snapshot = await loadUserLedgerSnapshot(member.id);
 
+  const byPerson = aggregateBalancesByPerson(member.id, snapshot.debts);
+
   const isSettled =
-    snapshot.iHaveToGive.length === 0 &&
-    snapshot.theyHaveToGiveMe.length === 0;
+    byPerson.iHaveToGiveByPerson.length === 0 &&
+    byPerson.theyHaveToGiveMeByPerson.length === 0;
+
+  const nameOf = (uid: string) =>
+    snapshot.profileMap.get(uid)?.display_name ?? "Member";
+  const usernameOf = (uid: string) =>
+    snapshot.profileMap.get(uid)?.username ?? "member";
+  const groupNameOf = (gid: string) =>
+    snapshot.groupNameMap.get(gid) ?? "Group";
 
   return (
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
         title="Balances"
-        description="Consolidated across all your groups. Pending or rejected claims never change balances."
+        description="Net balance per person across all groups. Open a group to inspect individual expenses and splits."
       />
 
       {/* Summary row */}
@@ -31,19 +42,19 @@ export default async function BalancesPage() {
         <Card padding="md">
           <p className="text-xs font-medium text-text-muted">I Have to Give</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-negative">
-            {formatLKRMinor(snapshot.totalToGiveMinor)}
+            {formatLKRMinor(byPerson.totalToGiveMinor)}
           </p>
         </Card>
         <Card padding="md">
           <p className="text-xs font-medium text-text-muted">They Have to Give Me</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-positive">
-            {formatLKRMinor(snapshot.totalToReceiveMinor)}
+            {formatLKRMinor(byPerson.totalToReceiveMinor)}
           </p>
         </Card>
         <Card padding="md" className="border-brand/25">
           <p className="text-xs font-medium text-text-muted">Net Balance</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
-            {formatLKRMinor(snapshot.netMinor, { showSign: snapshot.netMinor !== 0 })}
+            {formatLKRMinor(byPerson.netMinor, { showSign: byPerson.netMinor !== 0 })}
           </p>
         </Card>
       </div>
@@ -52,93 +63,141 @@ export default async function BalancesPage() {
         <EmptyState
           icon={<Scale className="h-6 w-6" />}
           title="All settled up"
-          description="You have no outstanding confirmed debts across any of your groups right now."
+          description="You have no outstanding confirmed balances with anyone right now."
         />
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
-          {/* I Have to Give */}
+          {/* I Have to Give — one net entry per person */}
           <Card padding="md" className="space-y-3">
             <CardHeader className="mb-1">
               <div>
                 <CardTitle>I Have to Give</CardTitle>
-                <CardDescription>Amounts you owe friends</CardDescription>
+                <CardDescription>Total net amount you owe each person</CardDescription>
               </div>
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-negative-soft text-negative">
                 <ArrowUpRight className="h-4 w-4" />
               </span>
             </CardHeader>
 
-            {snapshot.iHaveToGive.length === 0 ? (
+            {byPerson.iHaveToGiveByPerson.length === 0 ? (
               <p className="text-sm text-text-muted py-3">
                 You do not owe anyone right now.
               </p>
             ) : (
               <ul className="divide-y divide-border/80">
-                {snapshot.iHaveToGive.map((debt) => (
-                  <li
-                    key={`${debt.groupId}-${debt.toUserId}`}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground">
-                        {debt.toName}
-                      </p>
-                      <p className="text-xs text-text-muted truncate">
-                        {debt.groupName}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                      <p className="text-base font-semibold tabular-nums text-negative">
-                        {formatLKRMinor(debt.amountMinor)}
-                      </p>
-                      <MarkAsPaidButton
-                        groupId={debt.groupId}
-                        groupName={debt.groupName}
-                        toUserId={debt.toUserId}
-                        toName={debt.toName}
-                        maxAmountMinor={debt.amountMinor}
-                      />
-                    </div>
-                  </li>
-                ))}
+                {byPerson.iHaveToGiveByPerson.map((person) => {
+                  const personName = nameOf(person.personId);
+                  const oweSlices = person.groups.filter((g) => g.signedMinor < 0);
+                  const primarySlice = oweSlices.sort(
+                    (a, b) => a.signedMinor - b.signedMinor,
+                  )[0];
+
+                  return (
+                    <li
+                      key={person.personId}
+                      className="flex flex-col gap-2.5 py-3.5"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {personName}
+                          </p>
+                          <p className="text-xs text-text-muted truncate">
+                            @{usernameOf(person.personId)}
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                          <p className="text-base font-semibold tabular-nums text-negative">
+                            {formatLKRMinor(Math.abs(person.netMinor))}
+                          </p>
+                          {primarySlice ? (
+                            <MarkAsPaidButton
+                              groupId={primarySlice.groupId}
+                              groupName={groupNameOf(primarySlice.groupId)}
+                              toUserId={person.personId}
+                              toName={personName}
+                              maxAmountMinor={Math.abs(primarySlice.signedMinor)}
+                            />
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {person.groups.length > 1 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {person.groups.map((slice) => (
+                            <Link
+                              key={slice.groupId}
+                              href={`/groups/${slice.groupId}`}
+                              className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[11px] text-text-secondary hover:text-foreground transition-colors"
+                            >
+                              <span>{groupNameOf(slice.groupId)}</span>
+                              <span className="font-medium tabular-nums">
+                                {formatLKRMinor(slice.signedMinor, { showSign: true })}
+                              </span>
+                            </Link>
+                          ))}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </Card>
 
-          {/* They Have to Give Me */}
+          {/* They Have to Give Me — one net entry per person */}
           <Card padding="md" className="space-y-3">
             <CardHeader className="mb-1">
               <div>
                 <CardTitle>They Have to Give Me</CardTitle>
-                <CardDescription>Amounts friends owe you</CardDescription>
+                <CardDescription>Total net amount each person owes you</CardDescription>
               </div>
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-positive-soft text-positive">
                 <ArrowDownLeft className="h-4 w-4" />
               </span>
             </CardHeader>
 
-            {snapshot.theyHaveToGiveMe.length === 0 ? (
+            {byPerson.theyHaveToGiveMeByPerson.length === 0 ? (
               <p className="text-sm text-text-muted py-3">
                 No one owes you right now.
               </p>
             ) : (
               <ul className="divide-y divide-border/80">
-                {snapshot.theyHaveToGiveMe.map((debt) => (
+                {byPerson.theyHaveToGiveMeByPerson.map((person) => (
                   <li
-                    key={`${debt.groupId}-${debt.fromUserId}`}
-                    className="flex items-center justify-between gap-3 py-3.5"
+                    key={person.personId}
+                    className="flex flex-col gap-2 py-3.5"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground">
-                        {debt.fromName}
-                      </p>
-                      <p className="text-xs text-text-muted truncate">
-                        {debt.groupName}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {nameOf(person.personId)}
+                        </p>
+                        <p className="text-xs text-text-muted truncate">
+                          @{usernameOf(person.personId)}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-base font-semibold tabular-nums text-positive">
+                        {formatLKRMinor(person.netMinor)}
                       </p>
                     </div>
-                    <p className="shrink-0 text-base font-semibold tabular-nums text-positive">
-                      {formatLKRMinor(debt.amountMinor)}
-                    </p>
+
+                    {person.groups.length > 1 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {person.groups.map((slice) => (
+                          <Link
+                            key={slice.groupId}
+                            href={`/groups/${slice.groupId}`}
+                            className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[11px] text-text-secondary hover:text-foreground transition-colors"
+                          >
+                            <span>{groupNameOf(slice.groupId)}</span>
+                            <span className="font-medium tabular-nums">
+                              {formatLKRMinor(slice.signedMinor, { showSign: true })}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

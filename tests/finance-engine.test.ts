@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
+  aggregateBalancesByPerson,
   calculateNetBalancesMinor,
   calculatePairwiseDebtsMinor,
   getPersonalBalanceViews,
@@ -153,6 +154,26 @@ describe("Balance engine & partial payment invariants", () => {
     assert.deepEqual(simplified, [
       { fromMemberId: "alice", toMemberId: "bob", amountMinor: 40000 },
     ]);
+  });
+
+  it("aggregates mutual cross-group debts into ONE net row per person", () => {
+    const expenses: LedgerExpense[] = [
+      { id: "e1", groupId: "gA", hangoutId: null, paidBy: "zimam", amountMinor: 200000, status: "active" },
+      { id: "e2", groupId: "gB", hangoutId: null, paidBy: "afeef", amountMinor: 300000, status: "active" },
+    ];
+    const splits: LedgerSplit[] = [
+      { expenseId: "e1", userId: "afeef", shareMinor: 200000 },
+      { expenseId: "e2", userId: "zimam", shareMinor: 300000 },
+    ];
+
+    const debts = calculatePairwiseDebtsMinor(expenses, splits, []);
+    const afeefByPerson = aggregateBalancesByPerson("afeef", debts);
+
+    assert.equal(afeefByPerson.iHaveToGiveByPerson.length, 0);
+    assert.equal(afeefByPerson.theyHaveToGiveMeByPerson.length, 1);
+    assert.equal(afeefByPerson.theyHaveToGiveMeByPerson[0]?.personId, "zimam");
+    assert.equal(afeefByPerson.theyHaveToGiveMeByPerson[0]?.netMinor, 100000);
+    assert.equal(afeefByPerson.theyHaveToGiveMeByPerson[0]?.groups.length, 2);
   });
 });
 

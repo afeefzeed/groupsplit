@@ -12,6 +12,7 @@ import {
   markNotificationReadAction,
 } from "@/lib/notifications/actions";
 import { cn } from "@/lib/utils/cn";
+import { formatSLDateTime } from "@/lib/utils/date";
 
 export const metadata = {
   title: "Notifications",
@@ -77,7 +78,7 @@ export default async function NotificationsPage() {
                     {n.message}
                   </p>
                   <p className="text-[11px] text-text-muted">
-                    {new Date(n.created_at).toLocaleString("en-LK")}
+                    {formatSLDateTime(n.created_at)}
                   </p>
                 </div>
 

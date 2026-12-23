@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { loadUserLedgerSnapshot } from "@/lib/data/live-queries";
 import { formatLKRMinor } from "@/lib/domain/money";
+import { formatSLDate } from "@/lib/utils/date";
 
 export const metadata = {
   title: "Settlements",
@@ -148,7 +149,7 @@ export default async function SettlementsPage() {
                         </Badge>
                       </div>
                       <p className="text-xs text-text-muted">
-                        {s.group_name} · {new Date(s.created_at).toLocaleDateString("en-LK")}
+                        {s.group_name} · {formatSLDate(s.created_at)}
                       </p>
                     </div>
                     <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">

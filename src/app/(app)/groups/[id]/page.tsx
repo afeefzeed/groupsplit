@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, Settings, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, Receipt, Settings, Users } from "lucide-react";
 import { CreateHangoutSheetButton } from "@/components/hangouts/create-hangout-sheet";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -24,15 +24,12 @@ export default async function GroupDetailPage({
   const supabase = await createSupabaseServerClient();
 
   // Explicit permitted columns — NEVER `invite_code`
-  const { data: group } = await supabase
-    .from("groups")
-    .select("id, name, category, description, default_currency, created_at")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (!group) notFound();
-
-  const [membersRes, hangoutsRes] = await Promise.all([
+  const [groupRes, membersRes, hangoutsRes, expensesRes] = await Promise.all([
+    supabase
+      .from("groups")
+      .select("id, name, category, description, default_currency, created_at")
+      .eq("id", id)
+      .maybeSingle(),
     supabase
       .from("group_members")
       .select("user_id, role, joined_at")
@@ -42,50 +39,66 @@ export default async function GroupDetailPage({
       .select("id, title, location, occurred_on, status")
       .eq("group_id", id)
       .order("occurred_on", { ascending: false }),
+    supabase
+      .from("expenses")
+      .select("id, hangout_id, title, amount_lkr_minor, paid_by, split_method, incurred_on, status")
+      .eq("group_id", id)
+      .order("incurred_on", { ascending: false }),
   ]);
+
+  const group = groupRes.data;
+  if (!group) notFound();
 
   const rawMembers = membersRes.data ?? [];
   const memberIds = rawMembers.map((m) => m.user_id);
-  const { data: profiles } =
+  const expenses = (expensesRes.data ?? []).filter((e) => e.status === "active");
+  const expenseIds = expenses.map((e) => e.id);
+
+  const [profilesRes, splitsRes] = await Promise.all([
     memberIds.length > 0
-      ? await supabase
+      ? supabase
           .from("profiles")
           .select("id, display_name, username")
           .in("id", memberIds)
-      : { data: [] };
+      : Promise.resolve({ data: [] }),
+    expenseIds.length > 0
+      ? supabase
+          .from("expense_splits")
+          .select("expense_id, user_id, share_lkr_minor")
+          .in("expense_id", expenseIds)
+      : Promise.resolve({ data: [] }),
+  ]);
 
-  const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+  const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p]));
+  const nameOf = (uid: string) => profileMap.get(uid)?.display_name ?? "Member";
   const myRole = rawMembers.find((m) => m.user_id === member.id)?.role;
   const isAdmin = myRole === "admin";
 
-  const memberOptions = rawMembers.map((m) => {
-    const p = profileMap.get(m.user_id);
-    return {
-      id: m.user_id,
-      displayName: p?.display_name ?? "Member",
-      username: p?.username ?? "member",
-      role: m.role === "admin" ? ("admin" as const) : ("member" as const),
-    };
-  });
+  const memberOptions = rawMembers.map((m) => ({
+    id: m.user_id,
+    displayName: nameOf(m.user_id),
+    username: profileMap.get(m.user_id)?.username ?? "member",
+    role: m.role === "admin" ? ("admin" as const) : ("member" as const),
+  }));
 
   const hangouts = hangoutsRes.data ?? [];
-  const hangoutIds = hangouts.map((h) => h.id);
-  const { data: hangoutExpenses } =
-    hangoutIds.length > 0
-      ? await supabase
-          .from("expenses")
-          .select("hangout_id, amount_lkr_minor, status")
-          .in("hangout_id", hangoutIds)
-      : { data: [] };
+  const hangoutTitleMap = new Map(hangouts.map((h) => [h.id, h.title]));
 
   const hangoutTotals = new Map<string, number>();
-  for (const e of hangoutExpenses ?? []) {
-    if (e.hangout_id && e.status === "active") {
+  for (const e of expenses) {
+    if (e.hangout_id) {
       hangoutTotals.set(
         e.hangout_id,
         (hangoutTotals.get(e.hangout_id) ?? 0) + Number(e.amount_lkr_minor),
       );
     }
+  }
+
+  const splitsByExpense = new Map<string, Array<{ userId: string; shareMinor: number }>>();
+  for (const s of splitsRes.data ?? []) {
+    const list = splitsByExpense.get(s.expense_id) ?? [];
+    list.push({ userId: s.user_id, shareMinor: Number(s.share_lkr_minor) });
+    splitsByExpense.set(s.expense_id, list);
   }
 
   return (
@@ -122,44 +135,114 @@ export default async function GroupDetailPage({
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-        <Card padding="md" className="lg:col-span-7 space-y-3">
-          <CardHeader className="mb-1">
-            <div>
-              <CardTitle>Hangouts</CardTitle>
-              <CardDescription>Shared outings belonging to this group</CardDescription>
-            </div>
-            <CalendarDays className="h-4 w-4 text-brand" />
-          </CardHeader>
+        <div className="space-y-5 lg:col-span-7">
+          {/* Expenses & exact split breakdown */}
+          <Card padding="md" className="space-y-3">
+            <CardHeader className="mb-1">
+              <div>
+                <CardTitle>Expenses &amp; Splits ({expenses.length})</CardTitle>
+                <CardDescription>
+                  Every expense in this group with exact per-person shares
+                </CardDescription>
+              </div>
+              <Receipt className="h-4 w-4 text-brand" />
+            </CardHeader>
 
-          {hangouts.length === 0 ? (
-            <p className="text-sm text-text-muted py-4">
-              No hangouts yet. Create one and select the friends participating.
-            </p>
-          ) : (
-            <div className="divide-y divide-border/80">
-              {hangouts.map((h) => (
-                <Link
-                  key={h.id}
-                  href={`/hangouts/${h.id}`}
-                  className="flex items-center justify-between gap-3 py-3 rounded-lg px-2 hover:bg-surface-muted/60"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {h.title}
+            {expenses.length === 0 ? (
+              <p className="text-sm text-text-muted py-4">
+                No expenses yet. Create a hangout and add the first bill.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border/80">
+                {expenses.map((expense) => {
+                  const splits = splitsByExpense.get(expense.id) ?? [];
+                  const hangoutName = expense.hangout_id
+                    ? hangoutTitleMap.get(expense.hangout_id)
+                    : null;
+
+                  return (
+                    <li key={expense.id} className="py-3.5 space-y-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {expense.title}
+                          </p>
+                          <p className="text-xs text-text-muted">
+                            Paid by <span className="text-text-secondary font-medium">{nameOf(expense.paid_by)}</span>
+                            {hangoutName ? ` · ${hangoutName}` : ""} · {expense.incurred_on}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-sm font-semibold tabular-nums text-foreground">
+                            {formatLKRMinor(Number(expense.amount_lkr_minor))}
+                          </p>
+                          <p className="text-[11px] uppercase tracking-wide text-text-muted">
+                            {expense.split_method} split
+                          </p>
+                        </div>
+                      </div>
+
+                      {splits.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {splits.map((s) => (
+                            <span
+                              key={s.userId}
+                              className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[11px] text-text-secondary"
+                            >
+                              <span>{nameOf(s.userId)}</span>
+                              <span className="font-semibold tabular-nums text-foreground">
+                                {formatLKRMinor(s.shareMinor)}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
+          <Card padding="md" className="space-y-3">
+            <CardHeader className="mb-1">
+              <div>
+                <CardTitle>Hangouts</CardTitle>
+                <CardDescription>Shared outings belonging to this group</CardDescription>
+              </div>
+              <CalendarDays className="h-4 w-4 text-brand" />
+            </CardHeader>
+
+            {hangouts.length === 0 ? (
+              <p className="text-sm text-text-muted py-4">
+                No hangouts yet. Create one and select the friends participating.
+              </p>
+            ) : (
+              <div className="divide-y divide-border/80">
+                {hangouts.map((h) => (
+                  <Link
+                    key={h.id}
+                    href={`/hangouts/${h.id}`}
+                    className="flex items-center justify-between gap-3 py-3 rounded-lg px-2 hover:bg-surface-muted/60"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {h.title}
+                      </p>
+                      <p className="text-xs text-text-muted">
+                        {h.occurred_on}
+                        {h.location ? ` · ${h.location}` : ""}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                      {formatLKRMinor(hangoutTotals.get(h.id) ?? 0)}
                     </p>
-                    <p className="text-xs text-text-muted">
-                      {h.occurred_on}
-                      {h.location ? ` · ${h.location}` : ""}
-                    </p>
-                  </div>
-                  <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                    {formatLKRMinor(hangoutTotals.get(h.id) ?? 0)}
-                  </p>
-                </Link>
-              ))}
-            </div>
-          )}
-        </Card>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
 
         <Card padding="md" className="lg:col-span-5 space-y-3">
           <CardHeader className="mb-1">
