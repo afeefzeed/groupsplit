@@ -87,10 +87,14 @@ export default async function BalancesPage() {
               <ul className="divide-y divide-border/80">
                 {byPerson.iHaveToGiveByPerson.map((person) => {
                   const personName = nameOf(person.personId);
-                  const oweSlices = person.groups.filter((g) => g.signedMinor < 0);
-                  const primarySlice = oweSlices.sort(
-                    (a, b) => a.signedMinor - b.signedMinor,
-                  )[0];
+                  const oweOptions = person.groups
+                    .filter((g) => g.signedMinor < 0)
+                    .sort((a, b) => a.signedMinor - b.signedMinor)
+                    .map((g) => ({
+                      groupId: g.groupId,
+                      groupName: groupNameOf(g.groupId),
+                      maxAmountMinor: Math.abs(g.signedMinor),
+                    }));
 
                   return (
                     <li
@@ -110,13 +114,11 @@ export default async function BalancesPage() {
                           <p className="text-base font-semibold tabular-nums text-negative">
                             {formatLKRMinor(Math.abs(person.netMinor))}
                           </p>
-                          {primarySlice ? (
+                          {oweOptions.length > 0 ? (
                             <MarkAsPaidButton
-                              groupId={primarySlice.groupId}
-                              groupName={groupNameOf(primarySlice.groupId)}
+                              groups={oweOptions}
                               toUserId={person.personId}
                               toName={personName}
-                              maxAmountMinor={Math.abs(primarySlice.signedMinor)}
                             />
                           ) : null}
                         </div>

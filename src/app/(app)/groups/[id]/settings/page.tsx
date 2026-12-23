@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { z } from "zod";
 import {
   AdminInviteCodeCard,
   GroupEditForm,
@@ -21,6 +22,7 @@ export default async function GroupSettingsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!z.string().uuid().safeParse(id).success) notFound();
   const member = await requireAuthenticatedMember(
     `/login?next=/groups/${id}/settings`,
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Bell } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import type { AuthenticatedMember } from "@/lib/auth/session";
@@ -12,7 +13,14 @@ export function MobileHeader({ member }: { member: AuthenticatedMember }) {
       >
         <BrandLogo />
       </Link>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
+        <Link
+          href="/notifications"
+          aria-label="Notifications"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-text-secondary transition-colors hover:bg-surface-muted hover:text-foreground"
+        >
+          <Bell className="h-[18px] w-[18px]" strokeWidth={1.9} />
+        </Link>
         <ThemeSwitcher variant="icon" />
         <Link
           href="/settings"

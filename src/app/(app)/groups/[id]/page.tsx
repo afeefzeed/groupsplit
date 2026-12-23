@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, Receipt, Settings, Users } from "lucide-react";
+import { z } from "zod";
 import { CreateHangoutSheetButton } from "@/components/hangouts/create-hangout-sheet";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +21,7 @@ export default async function GroupDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!z.string().uuid().safeParse(id).success) notFound();
   const member = await requireAuthenticatedMember(`/login?next=/groups/${id}`);
   const supabase = await createSupabaseServerClient();
 
