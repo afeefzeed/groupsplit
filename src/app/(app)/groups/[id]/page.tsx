@@ -6,6 +6,7 @@ import {
   AddFriendToGroupCard,
   type AddableFriendOption,
 } from "@/components/groups/add-friend-to-group-card";
+import { LeaveGroupButton } from "@/components/groups/group-lifecycle-actions";
 import { CreateHangoutSheetButton } from "@/components/hangouts/create-hangout-sheet";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -147,7 +148,9 @@ export default async function GroupDetailPage({
                 <Settings className="h-4 w-4" />
                 Manage
               </Link>
-            ) : null}
+            ) : (
+              <LeaveGroupButton groupId={group.id} />
+            )}
           </div>
         }
       />

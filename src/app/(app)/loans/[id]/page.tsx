@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays } from "lucide-react";
 import { z } from "zod";
 import {
+  CancelPendingLoanButton,
   CancelRepaymentButton,
   LoanAcknowledgementActions,
   RepaymentResponseActions,
@@ -120,6 +121,8 @@ export default async function LoanDetailPage({
               availableMinor={balance.availableToClaimMinor}
               pendingReservedMinor={balance.pendingRepaidMinor}
             />
+          ) : loan.status === "pending_acknowledgement" && loan.created_by === member.id ? (
+            <CancelPendingLoanButton loanId={loan.id} />
           ) : null
         }
       />

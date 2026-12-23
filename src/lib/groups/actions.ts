@@ -185,3 +185,77 @@ export async function removeGroupMemberAction(
   revalidatePath("/groups");
   return { status: "success", message: "Member removed." };
 }
+
+export async function leaveGroupAction(
+  groupId: string,
+): Promise<GroupActionState> {
+  if (!uuidSchema.safeParse(groupId).success) {
+    return { status: "error", message: "Invalid group identifier." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("leave_group", {
+    p_group_id: groupId,
+  });
+
+  if (error) {
+    const msg = error.message ?? "";
+    if (msg.includes("SOLE_ADMIN")) {
+      return { status: "error", message: "Transfer admin ownership before leaving this group." };
+    }
+    if (msg.includes("PENDING_SETTLEMENTS")) {
+      return { status: "error", message: "Clear pending payment claims in this group first." };
+    }
+    if (msg.includes("UNSETTLED_BALANCES")) {
+      return { status: "error", message: "Your balance in this group must be LKR 0.00 to leave." };
+    }
+    return { status: "error", message: "Could not leave group right now." };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/groups");
+  revalidatePath("/balances");
+  redirect("/groups");
+}
+
+export async function deleteGroupAction(
+  _prevState: GroupActionState,
+  formData: FormData,
+): Promise<GroupActionState> {
+  const groupId = String(formData.get("groupId") ?? "");
+  const confirmation = String(formData.get("confirmation") ?? "").trim();
+
+  if (!uuidSchema.safeParse(groupId).success) {
+    return { status: "error", message: "Invalid group identifier." };
+  }
+  if (confirmation !== "DELETE") {
+    return { status: "error", message: "Type DELETE exactly to confirm." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("delete_group", {
+    p_group_id: groupId,
+    p_confirmation: "DELETE",
+  });
+
+  if (error) {
+    const msg = error.message ?? "";
+    if (msg.includes("ADMIN_ONLY")) {
+      return { status: "error", message: "Only group administrators can delete this group." };
+    }
+    if (msg.includes("PENDING_SETTLEMENTS")) {
+      return { status: "error", message: "Clear all pending payment claims in this group first." };
+    }
+    if (msg.includes("UNSETTLED_BALANCES")) {
+      return { status: "error", message: "Every member balance must be LKR 0.00 before deleting." };
+    }
+    return { status: "error", message: "Could not delete group right now." };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/groups");
+  revalidatePath("/hangouts");
+  revalidatePath("/balances");
+  revalidatePath("/notifications");
+  redirect("/groups");
+}

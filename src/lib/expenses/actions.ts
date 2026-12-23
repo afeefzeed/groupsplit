@@ -80,3 +80,30 @@ export async function createExpenseAction(
   revalidatePath("/notifications");
   return { status: "success", message: "Expense added and split equally." };
 }
+
+export async function reverseExpenseAction(
+  expenseId: string,
+  hangoutId: string,
+): Promise<ExpenseActionState> {
+  if (!z.string().uuid().safeParse(expenseId).success) {
+    return { status: "error", message: "Invalid expense ID." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("reverse_expense", {
+    p_expense_id: expenseId,
+  });
+
+  if (error) {
+    return {
+      status: "error",
+      message: "Only the payer or creator can reverse an active expense.",
+    };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/hangouts/${hangoutId}`);
+  revalidatePath("/balances");
+  revalidatePath("/notifications");
+  return { status: "success", message: "Expense reversed and balances updated." };
+}

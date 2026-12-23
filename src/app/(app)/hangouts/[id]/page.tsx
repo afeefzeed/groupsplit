@@ -7,6 +7,7 @@ import {
   AddHangoutParticipantBox,
   EditHangoutSheetButton,
 } from "@/components/hangouts/edit-hangout-sheet";
+import { ReverseExpenseButton } from "@/components/hangouts/reverse-expense-button";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -213,9 +214,20 @@ export default async function HangoutDetailPage({
                       </p>
                     ) : null}
                   </div>
-                  <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                    {formatLKRMinor(Number(e.amount_lkr_minor))}
-                  </p>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <p
+                      className={`text-sm font-semibold tabular-nums ${
+                        e.status === "reversed" ? "line-through text-text-muted" : "text-foreground"
+                      }`}
+                    >
+                      {formatLKRMinor(Number(e.amount_lkr_minor))}
+                    </p>
+                    {e.status === "reversed" ? (
+                      <Badge variant="neutral">Reversed</Badge>
+                    ) : e.paid_by === member.id ? (
+                      <ReverseExpenseButton expenseId={e.id} hangoutId={hangout.id} />
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>

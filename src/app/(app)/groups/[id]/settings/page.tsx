@@ -6,6 +6,7 @@ import {
   AddFriendToGroupCard,
   type AddableFriendOption,
 } from "@/components/groups/add-friend-to-group-card";
+import { DeleteGroupCard } from "@/components/groups/group-lifecycle-actions";
 import {
   AdminInviteCodeCard,
   GroupEditForm,
@@ -131,6 +132,8 @@ export default async function GroupSettingsPage({
           members={members}
         />
       </Card>
+
+      <DeleteGroupCard groupId={group.id} groupName={group.name} />
     </div>
   );
 }

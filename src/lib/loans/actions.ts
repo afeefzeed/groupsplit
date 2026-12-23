@@ -248,3 +248,25 @@ export async function cancelLoanRepaymentAction(
     message: "Repayment claim cancelled and capacity released.",
   };
 }
+
+export async function cancelPendingLoanAction(
+  loanId: string,
+): Promise<LoanActionState> {
+  if (!uuidSchema.safeParse(loanId).success) {
+    return { status: "error", message: "Invalid loan ID." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("cancel_pending_loan", {
+    p_loan_id: loanId,
+  });
+
+  if (error) {
+    return { status: "error", message: "Only the creator can cancel a pending loan." };
+  }
+
+  revalidatePath("/loans");
+  revalidatePath(`/loans/${loanId}`);
+  revalidatePath("/dashboard");
+  return { status: "success", message: "Pending loan cancelled." };
+}
