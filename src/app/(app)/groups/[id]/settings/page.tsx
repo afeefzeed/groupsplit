@@ -3,6 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import {
+  AddFriendToGroupCard,
+  type AddableFriendOption,
+} from "@/components/groups/add-friend-to-group-card";
+import {
   AdminInviteCodeCard,
   GroupEditForm,
   MemberAdminList,
@@ -10,6 +14,7 @@ import {
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
+import type { FriendListItem } from "@/lib/friends/actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = {
@@ -48,13 +53,26 @@ export default async function GroupSettingsPage({
   }
 
   const userIds = memberList.map((m) => m.user_id);
-  const { data: profiles } =
+  const memberIdSet = new Set(userIds);
+  const [{ data: profiles }, { data: friendshipRows }] = await Promise.all([
     userIds.length > 0
-      ? await supabase
+      ? supabase
           .from("profiles")
           .select("id, display_name, username")
           .in("id", userIds)
-      : { data: [] };
+      : Promise.resolve({ data: [] }),
+    supabase.rpc("get_my_friendships"),
+  ]);
+
+  const addableFriends: AddableFriendOption[] = (
+    (friendshipRows ?? []) as FriendListItem[]
+  )
+    .filter((f) => f.status === "accepted" && !memberIdSet.has(f.friend_user_id))
+    .map((f) => ({
+      id: f.friend_user_id,
+      displayName: f.display_name,
+      username: f.username,
+    }));
 
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
   const members = memberList.map((m) => ({
@@ -80,6 +98,8 @@ export default async function GroupSettingsPage({
       />
 
       <AdminInviteCodeCard groupId={group.id} />
+
+      <AddFriendToGroupCard groupId={group.id} friends={addableFriends} />
 
       <Card padding="md" className="space-y-4">
         <CardHeader className="mb-0">

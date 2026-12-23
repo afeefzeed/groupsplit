@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { inviteCodeSchema } from "@/lib/auth/invite-code";
 import { checkInviteJoinRateLimit } from "@/lib/auth/rate-limit";
@@ -152,4 +153,56 @@ export async function joinGroupByInviteCodeAction(
     groupId: data,
     message: "Joined group successfully.",
   };
+}
+
+/**
+ * Admin-only: adds an accepted friend directly to a group without sharing the invite code.
+ * Enforced inside PostgreSQL by `is_group_admin()` and `are_friends()`.
+ */
+export async function addFriendToGroupAction(
+  groupId: string,
+  friendUserId: string,
+): Promise<InviteCodeActionResult> {
+  if (!isSupabasePublicConfigured()) {
+    return { status: "error", message: NOT_CONFIGURED };
+  }
+
+  if (!uuidSchema.safeParse(groupId).success || !uuidSchema.safeParse(friendUserId).success) {
+    return { status: "error", message: "Invalid group or friend identifier." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { status: "error", message: "Authentication required." };
+  }
+
+  const { error } = await supabase.rpc("add_friend_to_group", {
+    p_group_id: groupId,
+    p_friend_user_id: friendUserId,
+  });
+
+  if (error) {
+    const msg = error.message ?? "";
+    if (msg.includes("ALREADY_MEMBER")) {
+      return { status: "error", message: "This friend is already in the group." };
+    }
+    if (msg.includes("NOT_FRIENDS")) {
+      return { status: "error", message: "Only accepted friends can be added without a code." };
+    }
+    if (msg.includes("ADMIN_ONLY")) {
+      return { status: "error", message: "Only group administrators can add friends directly." };
+    }
+    return { status: "error", message: "Could not add friend right now. Please try again." };
+  }
+
+  revalidatePath("/groups");
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath(`/groups/${groupId}/settings`);
+  revalidatePath("/notifications");
+  return { status: "success", message: "Friend added to group." };
 }
