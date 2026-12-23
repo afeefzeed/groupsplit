@@ -34,7 +34,7 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
     href: "/friends",
     icon: "user-plus",
     description: "Search usernames and manage friend requests",
-    showInMobileBar: false,
+    showInMobileBar: true,
   },
   {
     label: "Groups",
@@ -58,7 +58,7 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
     href: "/balances",
     icon: "scale",
     description: "I Have to Give and They Have to Give Me",
-    showInMobileBar: true,
+    showInMobileBar: false,
   },
   {
     label: "Loans",

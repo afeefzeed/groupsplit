@@ -138,11 +138,11 @@ export default async function FriendsPage() {
             {accepted.map((friend) => (
               <li
                 key={friend.friendship_id}
-                className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <Link
                   href={`/friends/${encodeURIComponent(friend.username)}`}
-                  className="flex items-center gap-3 min-w-0 flex-1 rounded-xl p-1 -m-1 hover:bg-surface-muted transition-colors"
+                  className="flex min-h-11 items-center gap-3 min-w-0 flex-1 rounded-xl p-1 -m-1 hover:bg-surface-muted transition-colors"
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand-soft-foreground">
                     {getInitials(friend.display_name)}
@@ -157,18 +157,20 @@ export default async function FriendsPage() {
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-text-muted sm:hidden" />
                 </Link>
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-1.5 shrink-0">
                   <Link
                     href={`/loans?friend=${encodeURIComponent(friend.username)}`}
-                    className={buttonClasses({ variant: "soft", size: "sm", className: "min-h-11" })}
+                    className={buttonClasses({ variant: "soft", size: "sm", fullWidth: true, className: "min-h-11 sm:w-auto" })}
                   >
                     <HandCoins className="h-3.5 w-3.5" />
                     + Loan
                   </Link>
-                  <RemoveFriendButton
-                    friendshipId={friend.friendship_id}
-                    displayName={friend.display_name}
-                  />
+                  <div className="flex justify-center sm:justify-end">
+                    <RemoveFriendButton
+                      friendshipId={friend.friendship_id}
+                      displayName={friend.display_name}
+                    />
+                  </div>
                 </div>
               </li>
             ))}
