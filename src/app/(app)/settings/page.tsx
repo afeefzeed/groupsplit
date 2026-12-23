@@ -6,10 +6,12 @@ import {
   SignOutButton,
   UpdateProfileForm,
 } from "@/components/settings/account-forms";
+import { ConnectGoogleCard } from "@/components/settings/connect-google-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = {
   title: "Settings",
@@ -17,6 +19,18 @@ export const metadata = {
 
 export default async function SettingsPage() {
   const member = await requireAuthenticatedMember("/login?next=/settings");
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const googleIdentity = user?.identities?.find(
+    (identity) => identity.provider === "google",
+  );
+  const googleEmail =
+    typeof googleIdentity?.identity_data?.email === "string"
+      ? googleIdentity.identity_data.email
+      : null;
 
   return (
     <div className="space-y-5 sm:space-y-6 max-w-3xl">
@@ -48,6 +62,12 @@ export default async function SettingsPage() {
           username={member.username}
         />
       </Card>
+
+      {/* Connected Gmail / Google account */}
+      <ConnectGoogleCard
+        isLinked={Boolean(googleIdentity)}
+        linkedEmail={googleEmail}
+      />
 
       {/* PIN security */}
       <Card padding="md" className="space-y-4">
