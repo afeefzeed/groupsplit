@@ -67,8 +67,28 @@ export async function createGroupAction(
   }
 
   const created = Array.isArray(data) ? data[0] : data;
+
+  // Add any selected accepted friends immediately (no invite code needed)
+  const rawFriendIds = formData
+    .getAll("friendIds")
+    .map((v) => String(v))
+    .filter((v) => uuidSchema.safeParse(v).success);
+  const uniqueFriendIds = [...new Set(rawFriendIds)];
+
+  if (created && typeof created.id === "string" && uniqueFriendIds.length > 0) {
+    await Promise.all(
+      uniqueFriendIds.map((friendId) =>
+        supabase.rpc("add_friend_to_group", {
+          p_group_id: created.id,
+          p_friend_user_id: friendId,
+        }),
+      ),
+    );
+  }
+
   revalidatePath("/dashboard");
   revalidatePath("/groups");
+  revalidatePath("/notifications");
 
   if (created && typeof created.id === "string") {
     redirect(`/groups/${created.id}`);

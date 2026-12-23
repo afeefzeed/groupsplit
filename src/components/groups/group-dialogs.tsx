@@ -15,16 +15,41 @@ import { useRouter } from "next/navigation";
 
 const initialGroupState: GroupActionState = { status: "idle" };
 
+export interface GroupFriendOption {
+  id: string;
+  displayName: string;
+  username: string;
+}
+
 export function CreateGroupSheetButton({
   fullWidth = false,
+  friends = [],
 }: {
   fullWidth?: boolean;
+  friends?: GroupFriendOption[];
 }) {
   const [open, setOpen] = useState(false);
+  const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
+  const [friendQuery, setFriendQuery] = useState("");
   const [state, formAction, isPending] = useActionState(
     createGroupAction,
     initialGroupState,
   );
+
+  const normalizedQuery = friendQuery.trim().toLowerCase().replace(/^@+/, "");
+  const visibleFriends = normalizedQuery
+    ? friends.filter(
+        (f) =>
+          f.username.toLowerCase().includes(normalizedQuery) ||
+          f.displayName.toLowerCase().includes(normalizedQuery),
+      )
+    : friends;
+
+  function toggleFriend(id: string) {
+    setSelectedFriendIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
 
   return (
     <>
@@ -85,6 +110,61 @@ export function CreateGroupSheetButton({
             readOnly
             disabled
           />
+
+          {friends.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-foreground">
+                Add friends now ({selectedFriendIds.length} selected)
+              </p>
+              <Input
+                placeholder="Search your friends..."
+                value={friendQuery}
+                onChange={(e) => setFriendQuery(e.target.value)}
+                autoComplete="off"
+                autoCapitalize="none"
+                disabled={isPending}
+              />
+              <div className="max-h-44 overflow-y-auto space-y-1 rounded-xl border border-border bg-surface-muted/40 p-2">
+                {visibleFriends.length === 0 ? (
+                  <p className="px-2 py-2 text-xs text-text-muted">
+                    No matching accepted friends.
+                  </p>
+                ) : (
+                  visibleFriends.map((friend) => {
+                    const checked = selectedFriendIds.includes(friend.id);
+                    return (
+                      <label
+                        key={friend.id}
+                        className="flex min-h-11 items-center gap-3 rounded-lg px-2.5 py-2 cursor-pointer transition-colors hover:bg-surface-muted"
+                      >
+                        <input
+                          type="checkbox"
+                          name="friendIds"
+                          value={friend.id}
+                          checked={checked}
+                          onChange={() => toggleFriend(friend.id)}
+                          className="h-4 w-4 accent-[var(--brand)] rounded"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-foreground">
+                            {friend.displayName}
+                          </span>
+                          <span className="block text-xs text-text-muted">
+                            @{friend.username}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+              {selectedFriendIds
+                .filter((id) => !visibleFriends.some((f) => f.id === id))
+                .map((id) => (
+                  <input key={id} type="hidden" name="friendIds" value={id} />
+                ))}
+            </div>
+          ) : null}
 
           <div className="flex flex-col sm:flex-row gap-2 pt-1">
             <Button

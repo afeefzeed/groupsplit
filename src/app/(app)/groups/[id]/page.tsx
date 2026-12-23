@@ -2,6 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, Receipt, Settings, Users } from "lucide-react";
 import { z } from "zod";
+import {
+  AddFriendToGroupCard,
+  type AddableFriendOption,
+} from "@/components/groups/add-friend-to-group-card";
 import { CreateHangoutSheetButton } from "@/components/hangouts/create-hangout-sheet";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +13,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { formatLKRMinor } from "@/lib/domain/money";
+import type { FriendListItem } from "@/lib/friends/actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = {
@@ -75,6 +80,17 @@ export default async function GroupDetailPage({
   const nameOf = (uid: string) => profileMap.get(uid)?.display_name ?? "Member";
   const myRole = rawMembers.find((m) => m.user_id === member.id)?.role;
   const isAdmin = myRole === "admin";
+  const memberIdSet = new Set(memberIds);
+
+  const addableFriends: AddableFriendOption[] = isAdmin
+    ? (((await supabase.rpc("get_my_friendships")).data ?? []) as FriendListItem[])
+        .filter((f) => f.status === "accepted" && !memberIdSet.has(f.friend_user_id))
+        .map((f) => ({
+          id: f.friend_user_id,
+          displayName: f.display_name,
+          username: f.username,
+        }))
+    : [];
 
   const memberOptions = rawMembers.map((m) => ({
     id: m.user_id,
@@ -246,35 +262,41 @@ export default async function GroupDetailPage({
           </Card>
         </div>
 
-        <Card padding="md" className="lg:col-span-5 space-y-3">
-          <CardHeader className="mb-1">
-            <div>
-              <CardTitle>Members ({memberOptions.length})</CardTitle>
-              <CardDescription>
-                {isAdmin
-                  ? "Admins can manage roles and invitation codes in settings."
-                  : "Active members in this group."}
-              </CardDescription>
-            </div>
-            <Users className="h-4 w-4 text-brand" />
-          </CardHeader>
+        <div className="space-y-5 lg:col-span-5">
+          <Card padding="md" className="space-y-3">
+            <CardHeader className="mb-1">
+              <div>
+                <CardTitle>Members ({memberOptions.length})</CardTitle>
+                <CardDescription>
+                  {isAdmin
+                    ? "Admins can add friends below or manage roles in settings."
+                    : "Active members in this group."}
+                </CardDescription>
+              </div>
+              <Users className="h-4 w-4 text-brand" />
+            </CardHeader>
 
-          <ul className="divide-y divide-border/80">
-            {memberOptions.map((m) => (
-              <li key={m.id} className="flex items-center justify-between py-2.5">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {m.displayName}
-                  </p>
-                  <p className="text-xs text-text-muted">@{m.username}</p>
-                </div>
-                <Badge variant={m.role === "admin" ? "brand" : "neutral"}>
-                  {m.role}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
+            <ul className="divide-y divide-border/80">
+              {memberOptions.map((m) => (
+                <li key={m.id} className="flex items-center justify-between py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {m.displayName}
+                    </p>
+                    <p className="text-xs text-text-muted">@{m.username}</p>
+                  </div>
+                  <Badge variant={m.role === "admin" ? "brand" : "neutral"}>
+                    {m.role}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          {isAdmin ? (
+            <AddFriendToGroupCard groupId={group.id} friends={addableFriends} />
+          ) : null}
+        </div>
       </div>
     </div>
   );

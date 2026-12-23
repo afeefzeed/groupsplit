@@ -3,6 +3,7 @@ import { ChevronRight, Users } from "lucide-react";
 import {
   CreateGroupSheetButton,
   JoinGroupSheetButton,
+  type GroupFriendOption,
 } from "@/components/groups/group-dialogs";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { loadUserLedgerSnapshot } from "@/lib/data/live-queries";
 import { formatLKRMinor } from "@/lib/domain/money";
+import type { FriendListItem } from "@/lib/friends/actions";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils/cn";
 
 export const metadata = {
@@ -18,8 +21,24 @@ export const metadata = {
 };
 
 export default async function GroupsPage() {
-  const member = await requireAuthenticatedMember("/login?next=/groups");
-  const snapshot = await loadUserLedgerSnapshot(member.id);
+  const [member, supabase] = await Promise.all([
+    requireAuthenticatedMember("/login?next=/groups"),
+    createSupabaseServerClient(),
+  ]);
+  const [snapshot, friendsRes] = await Promise.all([
+    loadUserLedgerSnapshot(member.id),
+    supabase.rpc("get_my_friendships"),
+  ]);
+
+  const acceptedFriends: GroupFriendOption[] = (
+    (friendsRes.data ?? []) as FriendListItem[]
+  )
+    .filter((f) => f.status === "accepted")
+    .map((f) => ({
+      id: f.friend_user_id,
+      displayName: f.display_name,
+      username: f.username,
+    }));
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -29,7 +48,7 @@ export default async function GroupsPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <JoinGroupSheetButton />
-            <CreateGroupSheetButton />
+            <CreateGroupSheetButton friends={acceptedFriends} />
           </div>
         }
       />
@@ -41,7 +60,7 @@ export default async function GroupsPage() {
           description="Create a new group (you become admin automatically) or join an existing one with an 8-character invitation code."
           action={
             <div className="flex w-full flex-col sm:flex-row gap-2.5 justify-center">
-              <CreateGroupSheetButton />
+              <CreateGroupSheetButton friends={acceptedFriends} />
               <JoinGroupSheetButton />
             </div>
           }
