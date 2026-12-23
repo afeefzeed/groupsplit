@@ -41,6 +41,37 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
+  // Skip remote auth verification on optimistic router prefetches; the actual
+  // Server Component navigation still runs full `supabase.auth.getUser()` verification.
+  const isPrefetch =
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch";
+  if (isPrefetch) {
+    return NextResponse.next({ request });
+  }
+
+  // Fast optimistic check: if no Supabase auth cookie exists at all, redirect
+  // immediately without paying a remote network round-trip.
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"));
+
+  if (!hasAuthCookie) {
+    if (isProtectedPath(pathname)) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("next", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+    return NextResponse.next({ request });
+  }
+
+  // For authenticated page navigations, let `src/app/(app)/layout.tsx` perform
+  // the single authoritative `supabase.auth.getUser()` check (eliminates the
+  // duplicate ~300ms Auth round-trip on every tab click).
+  if (isProtectedPath(pathname)) {
+    return NextResponse.next({ request });
+  }
+
   let response = NextResponse.next({ request });
   const { url, anonKey } = getPublicSupabaseEnv();
 
@@ -64,12 +95,6 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  if (!user && isProtectedPath(pathname)) {
-    const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
-  }
 
   if (user && (pathname === "/login" || pathname === "/register")) {
     return NextResponse.redirect(new URL("/dashboard", request.url));

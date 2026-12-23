@@ -37,6 +37,7 @@ export function MobileBottomNav({ member }: { member: AuthenticatedMember }) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 transition-colors duration-150",

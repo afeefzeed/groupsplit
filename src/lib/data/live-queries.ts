@@ -94,15 +94,60 @@ export interface LiveSettlementItem {
 export const loadUserLedgerSnapshot = cache(async function loadUserLedgerSnapshot(currentUserId: string) {
   const supabase = await createSupabaseServerClient();
 
-  const { data: memberships } = await supabase
-    .from("group_members")
-    .select("group_id, role")
-    .eq("user_id", currentUserId);
+  // Fire ALL 9 reads in ONE single parallel round-trip.
+  // PostgreSQL RLS (`is_group_member(group_id)`) strictly scopes every table
+  // to the authenticated user's groups, eliminating 2 full sequential round-trips.
+  const [
+    groupsRes,
+    allMembersRes,
+    hangoutsRes,
+    expensesRes,
+    settlementsRes,
+    activityRes,
+    profilesRes,
+    splitsRes,
+    hpRes,
+  ] = await Promise.all([
+    supabase
+      .from("groups")
+      .select("id, name, category, description, default_currency, created_by, created_at")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("group_members")
+      .select("group_id, user_id, role"),
+    supabase
+      .from("hangouts")
+      .select("id, group_id, title, description, location, occurred_on, status")
+      .order("occurred_on", { ascending: false })
+      .limit(30),
+    supabase
+      .from("expenses")
+      .select("id, group_id, hangout_id, paid_by, amount_lkr_minor, status"),
+    supabase
+      .from("settlements")
+      .select("id, group_id, from_user_id, to_user_id, amount_lkr_minor, status, reference_note, created_at")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("activity_logs")
+      .select("id, group_id, entity_type, action, metadata, created_at")
+      .order("created_at", { ascending: false })
+      .limit(15),
+    supabase
+      .from("profiles")
+      .select("id, username, display_name, avatar_url"),
+    supabase
+      .from("expense_splits")
+      .select("expense_id, user_id, share_lkr_minor"),
+    supabase
+      .from("hangout_participants")
+      .select("hangout_id, user_id"),
+  ]);
 
-  const memberList = memberships ?? [];
-  const groupIds = memberList.map((m) => m.group_id);
+  const rawGroups = groupsRes.data ?? [];
+  const rawAllMembers = allMembersRes.data ?? [];
+  const memberList = rawAllMembers.filter((m) => m.user_id === currentUserId);
 
-  if (groupIds.length === 0) {
+  if (rawGroups.length === 0) {
     return {
       groups: [] as LiveGroupSummary[],
       hangouts: [] as LiveHangoutSummary[],
@@ -120,72 +165,10 @@ export const loadUserLedgerSnapshot = cache(async function loadUserLedgerSnapsho
     };
   }
 
-  // Explicit column list — excludes `invite_code`
-  const [groupsRes, allMembersRes, hangoutsRes, expensesRes, settlementsRes, activityRes] =
-    await Promise.all([
-      supabase
-        .from("groups")
-        .select("id, name, category, description, default_currency, created_by, created_at")
-        .in("id", groupIds)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("group_members")
-        .select("group_id, user_id, role")
-        .in("group_id", groupIds),
-      supabase
-        .from("hangouts")
-        .select("id, group_id, title, description, location, occurred_on, status")
-        .in("group_id", groupIds)
-        .order("occurred_on", { ascending: false })
-        .limit(30),
-      supabase
-        .from("expenses")
-        .select("id, group_id, hangout_id, paid_by, amount_lkr_minor, status")
-        .in("group_id", groupIds),
-      supabase
-        .from("settlements")
-        .select("id, group_id, from_user_id, to_user_id, amount_lkr_minor, status, reference_note, created_at")
-        .in("group_id", groupIds)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("activity_logs")
-        .select("id, group_id, entity_type, action, metadata, created_at")
-        .in("group_id", groupIds)
-        .order("created_at", { ascending: false })
-        .limit(15),
-    ]);
-
-  const rawGroups = groupsRes.data ?? [];
-  const rawAllMembers = allMembersRes.data ?? [];
   const rawHangouts = hangoutsRes.data ?? [];
   const rawExpenses = expensesRes.data ?? [];
   const rawSettlements = settlementsRes.data ?? [];
   const rawActivities = activityRes.data ?? [];
-
-  const memberUserIds = [...new Set(rawAllMembers.map((m) => m.user_id))];
-  const expenseIds = rawExpenses.map((e) => e.id);
-  const hangoutIds = rawHangouts.map((h) => h.id);
-
-  const [profilesRes, splitsRes, hpRes] = await Promise.all([
-    memberUserIds.length > 0
-      ? supabase
-          .from("profiles")
-          .select("id, username, display_name, avatar_url")
-          .in("id", memberUserIds)
-      : Promise.resolve({ data: [] as LiveProfile[] }),
-    expenseIds.length > 0
-      ? supabase
-          .from("expense_splits")
-          .select("expense_id, user_id, share_lkr_minor")
-          .in("expense_id", expenseIds)
-      : Promise.resolve({ data: [] }),
-    hangoutIds.length > 0
-      ? supabase
-          .from("hangout_participants")
-          .select("hangout_id, user_id")
-          .in("hangout_id", hangoutIds)
-      : Promise.resolve({ data: [] }),
-  ]);
 
   const profileMap = new Map<string, LiveProfile>();
   for (const p of profilesRes.data ?? []) {
