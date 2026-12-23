@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -24,10 +24,12 @@ export function MarkAsPaidButton({
   groups,
   toUserId,
   toName,
+  hasPendingClaim = false,
 }: {
   groups: PaymentGroupOption[];
   toUserId: string;
   toName: string;
+  hasPendingClaim?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
@@ -43,6 +45,7 @@ export function MarkAsPaidButton({
 
   const defaultAmount = (activeGroup.maxAmountMinor / 100).toFixed(2);
   const isSuccess = state.status === "success";
+  const showPendingState = hasPendingClaim || isSuccess;
 
   function handleOpen() {
     setSelectedGroupId(groups[0]?.groupId ?? "");
@@ -52,9 +55,22 @@ export function MarkAsPaidButton({
 
   return (
     <>
-      <Button variant="primary" size="sm" onClick={handleOpen}>
-        Mark as Paid
-      </Button>
+      {showPendingState ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled
+          className="bg-surface-muted text-text-muted border-border opacity-90"
+        >
+          <Clock className="h-3.5 w-3.5" />
+          Mark as Paid
+        </Button>
+      ) : (
+        <Button variant="primary" size="sm" onClick={handleOpen}>
+          Mark as Paid
+        </Button>
+      )}
 
       <Sheet
         open={open}

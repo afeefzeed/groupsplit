@@ -90,6 +90,13 @@ export default async function BalancesPage() {
                       maxAmountMinor: Math.abs(g.signedMinor),
                     }));
 
+                  const hasPendingClaim = snapshot.settlements.some(
+                    (s) =>
+                      s.status === "pending" &&
+                      s.from_user_id === member.id &&
+                      s.to_user_id === person.personId,
+                  );
+
                   return (
                     <li
                       key={person.personId}
@@ -113,6 +120,7 @@ export default async function BalancesPage() {
                               groups={oweOptions}
                               toUserId={person.personId}
                               toName={personName}
+                              hasPendingClaim={hasPendingClaim}
                             />
                           ) : null}
                         </div>
