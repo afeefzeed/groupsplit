@@ -7,10 +7,12 @@ import {
   UpdateProfileForm,
 } from "@/components/settings/account-forms";
 import { ConnectGoogleCard } from "@/components/settings/connect-google-card";
+import { DeleteAccountCard } from "@/components/settings/delete-account-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
+import { loadUserLedgerSnapshot } from "@/lib/data/live-queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = {
@@ -36,9 +38,50 @@ export default async function SettingsPage({
     createSupabaseServerClient(),
     searchParams,
   ]);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [
+    {
+      data: { user },
+    },
+    snapshot,
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    loadUserLedgerSnapshot(member.id),
+  ]);
+
+  const pendingSettlementCount = snapshot.settlements.filter(
+    (s) =>
+      s.status === "pending" &&
+      (s.from_user_id === member.id || s.to_user_id === member.id),
+  ).length;
+
+  // Identify multi-member groups where this user is the sole admin
+  const multiMemberAdminGroups = snapshot.groups.filter(
+    (g) => g.role === "admin" && g.memberCount > 1,
+  );
+  const soloAdminGroupNames: string[] = [];
+  if (multiMemberAdminGroups.length > 0) {
+    const { data: adminRows } = await supabase
+      .from("group_members")
+      .select("group_id, user_id")
+      .in(
+        "group_id",
+        multiMemberAdminGroups.map((g) => g.id),
+      )
+      .eq("role", "admin");
+
+    const adminCountByGroup = new Map<string, number>();
+    for (const row of adminRows ?? []) {
+      adminCountByGroup.set(
+        row.group_id,
+        (adminCountByGroup.get(row.group_id) ?? 0) + 1,
+      );
+    }
+    for (const g of multiMemberAdminGroups) {
+      if ((adminCountByGroup.get(g.id) ?? 0) <= 1) {
+        soloAdminGroupNames.push(g.name);
+      }
+    }
+  }
 
   const googleIdentity = user?.identities?.find(
     (identity) => identity.provider === "google",
@@ -167,6 +210,14 @@ export default async function SettingsPage({
         </CardHeader>
         <SignOutButton fullWidth />
       </Card>
+
+      {/* Account deletion (requires LKR 0.00 across all groups) */}
+      <DeleteAccountCard
+        totalToGiveMinor={snapshot.totalToGiveMinor}
+        totalToReceiveMinor={snapshot.totalToReceiveMinor}
+        pendingCount={pendingSettlementCount}
+        soloAdminGroupNames={soloAdminGroupNames}
+      />
     </div>
   );
 }

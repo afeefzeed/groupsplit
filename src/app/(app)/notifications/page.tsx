@@ -73,6 +73,9 @@ export default async function NotificationsPage() {
                     <p className="text-sm font-semibold text-foreground">
                       {n.title}
                     </p>
+                    {n.type === "account_deleted" ? (
+                      <Badge variant="neutral">Account update</Badge>
+                    ) : null}
                   </div>
                   <p className="text-sm text-text-secondary leading-relaxed">
                     {n.message}

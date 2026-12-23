@@ -79,43 +79,47 @@ export default async function DashboardPage() {
           </p>
         </Card>
 
-        <Card padding="md" className="lg:col-span-3 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-text-secondary">
-              I Have to Give
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-negative-soft text-negative">
-              <ArrowUpRight className="h-4 w-4" />
-            </span>
-          </div>
-          <div>
-            <p className="text-xl sm:text-2xl font-semibold tracking-tight text-negative tabular-nums">
-              {formatLKRMinor(snapshot.totalToGiveMinor)}
-            </p>
-            <p className="mt-0.5 text-xs text-text-muted">
-              {snapshot.iHaveToGive.length} open debt{snapshot.iHaveToGive.length === 1 ? "" : "s"}
-            </p>
-          </div>
-        </Card>
+        <Link href="/balances" className="lg:col-span-3 block group focus-visible:outline-2 rounded-2xl">
+          <Card padding="md" className="h-full flex flex-col justify-between gap-3 transition-colors group-hover:border-border-strong">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-text-secondary">
+                I Have to Give
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-negative-soft text-negative">
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </div>
+            <div>
+              <p className="text-xl sm:text-2xl font-semibold tracking-tight text-negative tabular-nums">
+                {formatLKRMinor(snapshot.totalToGiveMinor)}
+              </p>
+              <p className="mt-0.5 text-xs text-text-muted">
+                {snapshot.iHaveToGive.length} open debt{snapshot.iHaveToGive.length === 1 ? "" : "s"}
+              </p>
+            </div>
+          </Card>
+        </Link>
 
-        <Card padding="md" className="lg:col-span-3 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-text-secondary">
-              They Have to Give Me
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-positive-soft text-positive">
-              <ArrowDownLeft className="h-4 w-4" />
-            </span>
-          </div>
-          <div>
-            <p className="text-xl sm:text-2xl font-semibold tracking-tight text-positive tabular-nums">
-              {formatLKRMinor(snapshot.totalToReceiveMinor)}
-            </p>
-            <p className="mt-0.5 text-xs text-text-muted">
-              {snapshot.theyHaveToGiveMe.length} receivable{snapshot.theyHaveToGiveMe.length === 1 ? "" : "s"}
-            </p>
-          </div>
-        </Card>
+        <Link href="/balances" className="lg:col-span-3 block group focus-visible:outline-2 rounded-2xl">
+          <Card padding="md" className="h-full flex flex-col justify-between gap-3 transition-colors group-hover:border-border-strong">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-text-secondary">
+                They Have to Give Me
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-positive-soft text-positive">
+                <ArrowDownLeft className="h-4 w-4" />
+              </span>
+            </div>
+            <div>
+              <p className="text-xl sm:text-2xl font-semibold tracking-tight text-positive tabular-nums">
+                {formatLKRMinor(snapshot.totalToReceiveMinor)}
+              </p>
+              <p className="mt-0.5 text-xs text-text-muted">
+                {snapshot.theyHaveToGiveMe.length} receivable{snapshot.theyHaveToGiveMe.length === 1 ? "" : "s"}
+              </p>
+            </div>
+          </Card>
+        </Link>
       </section>
 
       {/* Quick actions */}

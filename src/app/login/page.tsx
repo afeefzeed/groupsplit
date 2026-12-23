@@ -25,11 +25,12 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
 async function LoginFormContainer({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; account_deleted?: string }>;
 }) {
   const params = await searchParams;
   const nextPath = isValidInternalRedirect(params.next);
   const isConfigured = isSupabaseServerConfigured();
+  const accountDeleted = params.account_deleted === "1";
   const oauthErrorMessage =
     params.error && OAUTH_ERROR_MESSAGES[params.error]
       ? OAUTH_ERROR_MESSAGES[params.error]
@@ -37,6 +38,14 @@ async function LoginFormContainer({
 
   return (
     <div className="space-y-4">
+      {accountDeleted ? (
+        <div
+          role="status"
+          className="rounded-xl border border-positive/25 bg-positive-soft p-3 text-xs font-medium text-positive"
+        >
+          Your account has been deleted and your group members have been notified.
+        </div>
+      ) : null}
       {oauthErrorMessage ? (
         <div
           role="alert"

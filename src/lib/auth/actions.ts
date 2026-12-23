@@ -546,3 +546,109 @@ export async function setupPinAction(
   revalidatePath("/settings");
   redirect(nextPath);
 }
+
+export async function deleteAccountAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  if (!isSupabaseServerConfigured()) {
+    return { status: "error", message: NOT_CONFIGURED_MESSAGE };
+  }
+
+  const confirmation = String(formData.get("confirmation") ?? "").trim();
+  if (confirmation !== "DELETE") {
+    return {
+      status: "error",
+      message: "Please type DELETE in capital letters to confirm.",
+      fieldErrors: { confirmation: "Type DELETE exactly to confirm." },
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { status: "error", message: "Please sign in again before continuing." };
+  }
+
+  // Authoritative server-side zero-balance & pending-settlement pre-check
+  const { loadUserLedgerSnapshot } = await import("@/lib/data/live-queries");
+  const { formatLKRMinor } = await import("@/lib/domain/money");
+  const snapshot = await loadUserLedgerSnapshot(user.id);
+
+  const pendingSettlements = snapshot.settlements.filter(
+    (s) =>
+      s.status === "pending" &&
+      (s.from_user_id === user.id || s.to_user_id === user.id),
+  );
+  if (pendingSettlements.length > 0) {
+    return {
+      status: "error",
+      message: `You have ${pendingSettlements.length} pending payment claim${pendingSettlements.length === 1 ? "" : "s"}. Confirm, reject, or cancel them before deleting your account.`,
+    };
+  }
+
+  if (snapshot.totalToGiveMinor > 0 || snapshot.totalToReceiveMinor > 0) {
+    return {
+      status: "error",
+      message: `All balances must be LKR 0.00 before deleting your account. You owe ${formatLKRMinor(snapshot.totalToGiveMinor)} and are owed ${formatLKRMinor(snapshot.totalToReceiveMinor)}.`,
+    };
+  }
+
+  // Call the transactional PostgreSQL RPC that atomically validates zero balances,
+  // sole-admin safety, notifies all group members, removes credentials, and
+  // anonymizes the profile while preserving immutable financial history.
+  const { error: rpcError } = await supabase.rpc("delete_my_account", {
+    p_confirmation: "DELETE",
+  });
+
+  if (rpcError) {
+    const msg = rpcError.message ?? "";
+    if (msg.includes("SOLE_ADMIN_GROUP")) {
+      return {
+        status: "error",
+        message:
+          "Transfer admin ownership in any multi-member group where you are the only admin before deleting your account.",
+      };
+    }
+    if (msg.includes("PENDING_SETTLEMENTS")) {
+      return {
+        status: "error",
+        message:
+          "Confirm, reject, or cancel all pending payment claims before deleting your account.",
+      };
+    }
+    if (msg.includes("UNSETTLED_BALANCES")) {
+      return {
+        status: "error",
+        message:
+          "All group balances must be settled to LKR 0.00 before deleting your account.",
+      };
+    }
+    if (
+      rpcError.code === "PGRST202" ||
+      msg.toLowerCase().includes("could not find the function")
+    ) {
+      return {
+        status: "error",
+        message:
+          "Account deletion database migration (0004_account_deletion.sql) has not been applied to Supabase yet.",
+      };
+    }
+    return {
+      status: "error",
+      message: "Could not delete your account right now. Please try again.",
+    };
+  }
+
+  // Permanently lock the Supabase Auth identity so neither Google nor email login works again
+  const admin = createSupabaseAdminClient();
+  await admin.auth.admin
+    .updateUserById(user.id, { ban_duration: "876000h" })
+    .catch(() => undefined);
+
+  await supabase.auth.signOut();
+  redirect("/login?account_deleted=1");
+}

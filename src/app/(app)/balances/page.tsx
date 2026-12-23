@@ -124,7 +124,7 @@ export default async function BalancesPage() {
                         </div>
                       </div>
 
-                      {person.groups.length > 1 ? (
+                      {person.groups.length >= 1 ? (
                         <div className="flex flex-wrap gap-1.5">
                           {person.groups.map((slice) => (
                             <Link
@@ -184,7 +184,7 @@ export default async function BalancesPage() {
                       </p>
                     </div>
 
-                    {person.groups.length > 1 ? (
+                    {person.groups.length >= 1 ? (
                       <div className="flex flex-wrap gap-1.5">
                         {person.groups.map((slice) => (
                           <Link
