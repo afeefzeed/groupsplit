@@ -44,7 +44,7 @@ export default async function GroupsPage() {
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
         title="Groups"
-        description="Manage your friend circles, housemates, and trip crews."
+        description="Your shared circles."
         actions={
           <div className="flex flex-wrap gap-2">
             <JoinGroupSheetButton />

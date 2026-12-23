@@ -100,7 +100,7 @@ export default async function SettingsPage({
     <div className="space-y-5 sm:space-y-6 max-w-3xl">
       <PageHeader
         title="Settings"
-        description="Manage your profile, personal PIN, appearance, and account security."
+        description="Account, PIN & theme."
         actions={<StatusIndicator label={`@${member.username}`} tone="positive" />}
       />
 

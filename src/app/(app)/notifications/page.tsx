@@ -26,7 +26,7 @@ export default async function NotificationsPage() {
     <div className="space-y-5 sm:space-y-6 max-w-3xl">
       <PageHeader
         title="Notifications"
-        description="Payment requests, confirmations, rejections, and group updates."
+        description="Updates & alerts."
         badge={
           unreadCount > 0 ? (
             <Badge variant="brand">{unreadCount} unread</Badge>

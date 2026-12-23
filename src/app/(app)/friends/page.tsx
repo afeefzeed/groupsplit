@@ -44,7 +44,7 @@ export default async function FriendsPage() {
     <div className="space-y-5 sm:space-y-6 max-w-4xl">
       <PageHeader
         title="Friends"
-        description="Connect with GroupSplit users by username for friends-only hangouts and personal loans."
+        description="Search & connect by username."
         badge={
           accepted.length > 0 ? (
             <Badge variant="brand">
@@ -119,7 +119,7 @@ export default async function FriendsPage() {
           <div>
             <CardTitle>Your friends</CardTitle>
             <CardDescription>
-              Accepted friends can join friends-only hangouts and personal loans
+              Tap a friend for balances &amp; loans
             </CardDescription>
           </div>
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-muted text-text-secondary">

@@ -78,7 +78,7 @@ export default async function HangoutsPage({
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
         title="Hangouts"
-        description="Bundle outings with a group or directly with accepted friends."
+        description="Group & friend outings."
         actions={
           <CreateHangoutSheetButton
             groups={groupOptions}

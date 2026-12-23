@@ -2,8 +2,8 @@ import Link from "next/link";
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  CalendarDays,
   ChevronRight,
+  HandCoins,
   Scale,
   Users,
 } from "lucide-react";
@@ -79,84 +79,84 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
-        title={`Hello, ${firstName}`}
-        description="Your shared groups, outings, and live balances in LKR."
+        title={`Hi, ${firstName}`}
+        description="Your LKR overview."
         actions={
           pendingClaimsCount > 0 ? (
             <Link
               href="/settlements"
               className={buttonClasses({ variant: "soft", size: "sm" })}
             >
-              {pendingClaimsCount} pending confirmation{pendingClaimsCount > 1 ? "s" : ""}
+              {pendingClaimsCount} pending
             </Link>
           ) : null
         }
       />
 
-      {/* Bento financial summary */}
-      <section aria-label="Financial summary" className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+      {/* Mobile-first compact fintech balance hero */}
+      <section aria-label="Financial summary" className="grid grid-cols-2 gap-3 lg:grid-cols-12">
         <Card
           variant="elevated"
           padding="lg"
-          className="lg:col-span-6 flex flex-col justify-between gap-4 border-brand/25"
+          className="col-span-2 lg:col-span-6 flex flex-col justify-between gap-3 border-brand/25"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-text-secondary">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
               Net Balance
             </span>
             <Badge variant={combinedNetMinor === 0 ? "neutral" : isPositive ? "positive" : "negative"}>
               {combinedNetMinor === 0
-                ? "All settled"
+                ? "Settled"
                 : isPositive
                   ? "Owed to you"
-                  : "You owe overall"}
+                  : "You owe"}
             </Badge>
           </div>
-          <p className="text-[32px] sm:text-[40px] font-semibold tracking-tight leading-none text-foreground tabular-nums">
+          <p className="text-[34px] sm:text-[42px] font-semibold tracking-tight leading-none text-foreground tabular-nums">
             {formatLKRMinor(combinedNetMinor, { showSign: combinedNetMinor !== 0 })}
           </p>
           <p className="text-xs text-text-muted">
-            Combined across {snapshot.groups.length} group{snapshot.groups.length === 1 ? "" : "s"} &amp; personal loans · Only confirmed transactions count.
+            {snapshot.groups.length} group{snapshot.groups.length === 1 ? "" : "s"} · Confirmed only
           </p>
         </Card>
 
-        <Link href="/balances" className="lg:col-span-3 block group focus-visible:outline-2 rounded-2xl">
-          <Card padding="md" className="h-full flex flex-col justify-between gap-3 transition-colors group-hover:border-border-strong">
-            <div className="flex items-center justify-between">
+        <Link href="/balances" className="col-span-1 lg:col-span-3 block group focus-visible:outline-2 rounded-2xl">
+          <Card padding="md" className="h-full flex flex-col justify-between gap-2.5 transition-colors group-hover:border-border-strong">
+            <div className="flex items-center justify-between gap-1">
               <span className="text-xs font-medium text-text-secondary">
-                I Have to Give
+                To Give
               </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-negative-soft text-negative">
-                <ArrowUpRight className="h-4 w-4" />
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-negative-soft text-negative">
+                <ArrowUpRight className="h-3.5 w-3.5" />
               </span>
             </div>
             <div className="space-y-1">
-              <p className="text-xl sm:text-2xl font-semibold tracking-tight text-negative tabular-nums">
+              <p className="text-lg sm:text-2xl font-semibold tracking-tight text-negative tabular-nums">
                 {formatLKRMinor(combinedToGiveMinor)}
               </p>
-              <p className="text-[11px] text-text-muted tabular-nums">
-                Expenses: {formatLKRMinor(snapshot.totalToGiveMinor)} · Loans: {formatLKRMinor(loanTotals.borrowedOutstandingMinor)}
+              <p className="text-[10px] sm:text-[11px] text-text-muted tabular-nums leading-snug">
+                Exp {formatLKRMinor(snapshot.totalToGiveMinor, { hideZeroDecimals: true })} · Loan {formatLKRMinor(loanTotals.borrowedOutstandingMinor, { hideZeroDecimals: true })}
               </p>
             </div>
           </Card>
         </Link>
 
-        <Link href="/balances" className="lg:col-span-3 block group focus-visible:outline-2 rounded-2xl">
-          <Card padding="md" className="h-full flex flex-col justify-between gap-3 transition-colors group-hover:border-border-strong">
-            <div className="flex items-center justify-between">
+        <Link href="/balances" className="col-span-1 lg:col-span-3 block group focus-visible:outline-2 rounded-2xl">
+          <Card padding="md" className="h-full flex flex-col justify-between gap-2.5 transition-colors group-hover:border-border-strong">
+            <div className="flex items-center justify-between gap-1">
               <span className="text-xs font-medium text-text-secondary">
-                They Have to Give Me
+                To Receive
               </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-positive-soft text-positive">
-                <ArrowDownLeft className="h-4 w-4" />
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-positive-soft text-positive">
+                <ArrowDownLeft className="h-3.5 w-3.5" />
               </span>
             </div>
             <div className="space-y-1">
-              <p className="text-xl sm:text-2xl font-semibold tracking-tight text-positive tabular-nums">
+              <p className="text-lg sm:text-2xl font-semibold tracking-tight text-positive tabular-nums">
                 {formatLKRMinor(combinedToReceiveMinor)}
               </p>
-              <p className="text-[11px] text-text-muted tabular-nums">
-                Expenses: {formatLKRMinor(snapshot.totalToReceiveMinor)} · Loans: {formatLKRMinor(loanTotals.lentOutstandingMinor)}
+              <p className="text-[10px] sm:text-[11px] text-text-muted tabular-nums leading-snug">
+                Exp {formatLKRMinor(snapshot.totalToReceiveMinor, { hideZeroDecimals: true })} · Loan {formatLKRMinor(loanTotals.lentOutstandingMinor, { hideZeroDecimals: true })}
               </p>
             </div>
           </Card>
@@ -164,15 +164,15 @@ export default async function DashboardPage() {
       </section>
 
       {/* Quick actions */}
-      <section aria-label="Quick actions" className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+      <section aria-label="Quick actions" className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <CreateGroupSheetButton fullWidth />
         <JoinGroupSheetButton fullWidth />
         <Link
-          href="/hangouts"
+          href="/loans"
           className={buttonClasses({ variant: "outline", fullWidth: true })}
         >
-          <CalendarDays className="h-4 w-4 text-brand" />
-          Hangouts
+          <HandCoins className="h-4 w-4 text-brand" />
+          Loans
         </Link>
         <Link
           href="/balances"

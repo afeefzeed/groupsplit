@@ -168,8 +168,8 @@ export default async function LoansPage({
   return (
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
-        title="Personal Loans"
-        description="Track money lent to and borrowed from accepted friends — kept separate from shared expenses."
+        title="Loans"
+        description="Lent & borrowed with friends."
         actions={
           <CreateLoanSheetButton
             friends={acceptedFriends}

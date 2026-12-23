@@ -40,7 +40,7 @@ export default async function SettlementsPage() {
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
         title="Settlements"
-        description="Track partial payments and confirm repayments. No money moves inside GroupSplit."
+        description="Confirm & track repayments."
       />
 
       {snapshot.settlements.length === 0 ? (
@@ -57,7 +57,7 @@ export default async function SettlementsPage() {
                 <div>
                   <CardTitle>Awaiting your confirmation</CardTitle>
                   <CardDescription>
-                    Only you (the creditor) can confirm receiving these payments.
+                    Confirm once received.
                   </CardDescription>
                 </div>
                 <Badge variant="warning">{awaitingMyConfirmation.length} pending</Badge>
