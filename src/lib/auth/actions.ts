@@ -23,6 +23,7 @@ import {
   isValidInternalRedirect,
   loginInputSchema,
   registerInputSchema,
+  setupPinInputSchema,
   updateProfileInputSchema,
   usernameToInternalEmail,
 } from "@/lib/auth/validation";
@@ -453,4 +454,95 @@ export async function changePinAction(
   }
 
   return { status: "success", message: "Your PIN has been changed securely." };
+}
+
+/**
+ * Mandatory first-time PIN setup for Google OAuth accounts.
+ * Safely prevents duplicate credential creation and concurrent setup races
+ * via PostgreSQL primary key uniqueness on `public.credentials(user_id)`.
+ */
+export async function setupPinAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  if (!isSupabaseServerConfigured()) {
+    return { status: "error", message: NOT_CONFIGURED_MESSAGE };
+  }
+
+  const nextPath = isValidInternalRedirect(
+    typeof formData.get("next") === "string"
+      ? (formData.get("next") as string)
+      : null,
+  );
+
+  const parsed = setupPinInputSchema.safeParse({
+    pin: formData.get("pin"),
+    confirmPin: formData.get("confirmPin"),
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Please check the highlighted PIN fields.",
+      fieldErrors: mapZodFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    redirect("/login?next=/setup-pin");
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { authDerivationSecret } = getServerSupabaseEnv();
+
+  // Check if a credential already exists (duplicate guard)
+  const { data: existingCred } = await admin
+    .from("credentials")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (existingCred) {
+    redirect(nextPath);
+  }
+
+  const pinHash = await hashPin(parsed.data.pin);
+  const { error: credInsertError } = await admin.from("credentials").insert({
+    user_id: user.id,
+    pin_hash: pinHash,
+    failed_attempts: 0,
+    locked_until: null,
+  });
+
+  if (credInsertError) {
+    // PostgreSQL unique violation (23505) means a concurrent request already created the PIN
+    if (credInsertError.code === "23505") {
+      redirect(nextPath);
+    }
+    return {
+      status: "error",
+      message: "Could not save your PIN right now. Please try again.",
+    };
+  }
+
+  // Keep Supabase Auth password synchronized with HMAC-derived PIN secret
+  // so the user can also sign in with username + PIN if desired.
+  const derivedPassword = deriveInternalAuthPassword(
+    user.id,
+    parsed.data.pin,
+    authDerivationSecret,
+  );
+  await admin.auth.admin
+    .updateUserById(user.id, { password: derivedPassword })
+    .catch(() => undefined);
+
+  revalidatePath("/dashboard");
+  revalidatePath("/settings");
+  redirect(nextPath);
 }

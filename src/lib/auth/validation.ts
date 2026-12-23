@@ -115,6 +115,16 @@ export const changePinInputSchema = z
     path: ["newPin"],
   });
 
+export const setupPinInputSchema = z
+  .object({
+    pin: pinSchema,
+    confirmPin: z.string().trim(),
+  })
+  .refine((data) => data.pin === data.confirmPin, {
+    message: "PIN confirmation does not match.",
+    path: ["confirmPin"],
+  });
+
 export const GENERIC_AUTH_ERROR = "Invalid username or PIN.";
 export const GENERIC_LOCKOUT_ERROR =
   "Too many failed attempts. Please wait 15 minutes before trying again.";

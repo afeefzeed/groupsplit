@@ -28,6 +28,7 @@ import {
   loginInputSchema,
   normalizeUsername,
   registerInputSchema,
+  setupPinInputSchema,
   updateProfileInputSchema,
   usernameToInternalEmail,
 } from "../src/lib/auth/validation.ts";
@@ -154,6 +155,18 @@ describe("Auth input validation & anti-enumeration rules", () => {
         newPin: "7392",
         confirmNewPin: "7392",
       }).success,
+      false,
+    );
+    assert.equal(
+      setupPinInputSchema.safeParse({ pin: "7392", confirmPin: "7392" }).success,
+      true,
+    );
+    assert.equal(
+      setupPinInputSchema.safeParse({ pin: "1234", confirmPin: "1234" }).success,
+      false,
+    );
+    assert.equal(
+      setupPinInputSchema.safeParse({ pin: "7392", confirmPin: "7399" }).success,
       false,
     );
   });

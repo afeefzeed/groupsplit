@@ -86,5 +86,19 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // Option B: Every Google-authenticated user must create a GroupSplit PIN
+  // before accessing protected application routes.
+  const { data: existingCred } = await admin
+    .from("credentials")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!existingCred) {
+    return NextResponse.redirect(
+      `${redirectBase}/setup-pin?next=${encodeURIComponent(nextPath)}`,
+    );
+  }
+
   return NextResponse.redirect(`${redirectBase}${nextPath}`);
 }

@@ -11,7 +11,9 @@ const PROTECTED_PREFIXES = [
   "/hangouts",
   "/balances",
   "/settlements",
+  "/notifications",
   "/settings",
+  "/setup-pin",
 ];
 
 function isProtectedPath(pathname: string): boolean {
