@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { RegisterForm } from "@/components/auth/register-form";
 import { AppFooter } from "@/components/layout/app-footer";
 import { BrandLogo } from "@/components/layout/brand-logo";
@@ -42,6 +43,20 @@ export default function RegisterPage() {
           </div>
 
           <RegisterForm isConfigured={isConfigured} />
+
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center" aria-hidden="true">
+              <div className="w-full border-t border-border" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-card px-2.5 text-xs text-text-muted">or</span>
+            </div>
+          </div>
+
+          <GoogleSignInButton
+            disabled={!isConfigured}
+            label="Sign up with Google"
+          />
 
           <div className="flex items-start gap-2.5 rounded-xl bg-surface-muted p-3 text-xs text-text-secondary">
             <ShieldCheck className="h-4 w-4 shrink-0 text-brand mt-0.5" />

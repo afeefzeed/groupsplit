@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { LoginForm } from "@/components/auth/login-form";
 import { AppFooter } from "@/components/layout/app-footer";
 import { BrandLogo } from "@/components/layout/brand-logo";
@@ -24,7 +25,20 @@ async function LoginFormContainer({
   const nextPath = isValidInternalRedirect(params.next);
   const isConfigured = isSupabaseServerConfigured();
 
-  return <LoginForm nextPath={nextPath} isConfigured={isConfigured} />;
+  return (
+    <div className="space-y-4">
+      <LoginForm nextPath={nextPath} isConfigured={isConfigured} />
+      <div className="relative">
+        <div className="absolute inset-0 flex items-center" aria-hidden="true">
+          <div className="w-full border-t border-border" />
+        </div>
+        <div className="relative flex justify-center">
+          <span className="bg-card px-2.5 text-xs text-text-muted">or</span>
+        </div>
+      </div>
+      <GoogleSignInButton nextPath={nextPath} disabled={!isConfigured} />
+    </div>
+  );
 }
 
 export default function LoginPage({
