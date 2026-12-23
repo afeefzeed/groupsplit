@@ -92,8 +92,18 @@ export async function verifyDummyPin(pin: string): Promise<false> {
 }
 
 /**
+ * Generates a cryptographically secure temporary password strictly within
+ * Supabase Auth / bcrypt's 72-character maximum (24 bytes -> 32 base64url chars,
+ * 192 bits of entropy). Replaced immediately with the HMAC-derived secret.
+ */
+export function generateTemporaryAuthPassword(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+/**
  * Derives a high-entropy internal password for Supabase Auth using HMAC-SHA256
  * with a server-only secret (`AUTH_DERIVATION_SECRET`).
+ * Produces 43 base64url characters (well within bcrypt's 72-character limit).
  * This ensures raw low-entropy PINs are never sent directly as Supabase passwords.
  */
 export function deriveInternalAuthPassword(

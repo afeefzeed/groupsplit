@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { LoginForm } from "@/components/auth/login-form";
+import { AppFooter } from "@/components/layout/app-footer";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { Badge } from "@/components/ui/badge";
@@ -91,6 +92,7 @@ export default function LoginPage({
           </div>
         </Card>
       </main>
+      <AppFooter className="mt-auto" />
     </div>
   );
 }

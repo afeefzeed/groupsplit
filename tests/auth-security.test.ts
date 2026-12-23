@@ -9,6 +9,7 @@ import {
 } from "../src/lib/auth/invite-code.ts";
 import {
   deriveInternalAuthPassword,
+  generateTemporaryAuthPassword,
   hashPin,
   verifyDummyPin,
   verifyPin,
@@ -72,6 +73,17 @@ describe("PIN hashing & verification security", () => {
     assert.notEqual(p1, p3);
     assert.ok(p1.length >= 40);
     assert.ok(!p1.includes("7392"));
+  });
+
+  it("keeps temporary and derived Supabase Auth passwords within bcrypt 72-char limit", () => {
+    const tempA = generateTemporaryAuthPassword();
+    const tempB = generateTemporaryAuthPassword();
+    assert.notEqual(tempA, tempB);
+    assert.ok(tempA.length >= 32 && tempA.length <= 72, `temp length=${tempA.length}`);
+
+    const secret = "a".repeat(48);
+    const derived = deriveInternalAuthPassword("user-1", "7392", secret);
+    assert.ok(derived.length >= 40 && derived.length <= 72, `derived length=${derived.length}`);
   });
 
   it("rejects weak server derivation secrets", () => {

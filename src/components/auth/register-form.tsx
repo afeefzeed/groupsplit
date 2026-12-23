@@ -52,7 +52,7 @@ export function RegisterForm({ isConfigured }: { isConfigured: boolean }) {
       <Input
         name="displayName"
         label="Display name"
-        placeholder="e.g., Kavindu Perera"
+        placeholder="e.g., Afeef Zeed"
         autoComplete="name"
         required
         error={state.fieldErrors?.displayName}
@@ -62,7 +62,7 @@ export function RegisterForm({ isConfigured }: { isConfigured: boolean }) {
       <Input
         name="username"
         label="Unique username"
-        placeholder="e.g., kavindu.p"
+        placeholder="e.g., afeef"
         autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"

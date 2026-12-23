@@ -52,7 +52,7 @@ export function LoginForm({
       <Input
         name="username"
         label="Username"
-        placeholder="e.g., kavindu"
+        placeholder="e.g., afeef"
         autoComplete="username"
         autoCapitalize="none"
         autoCorrect="off"

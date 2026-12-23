@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   deriveInternalAuthPassword,
+  generateTemporaryAuthPassword,
   hashPin,
   verifyDummyPin,
   verifyPin,
@@ -116,8 +117,9 @@ export async function registerAction(
     };
   }
 
-  // Create Supabase Auth user with temporary random password, then update with HMAC(userId:pin)
-  const tempPassword = `${crypto.randomUUID()}-${crypto.randomUUID()}`;
+  // Create Supabase Auth user with temporary CSPRNG password (<= 72 chars for bcrypt),
+  // then replace immediately with HMAC-SHA256(userId:pin) (43 chars).
+  const tempPassword = generateTemporaryAuthPassword();
   const { data: createdUser, error: createUserError } =
     await admin.auth.admin.createUser({
       email,

@@ -9,9 +9,9 @@ import type { DashboardSnapshot, MemberSummary } from "@/types";
  */
 export const SAMPLE_PROFILE: MemberSummary = {
   id: "sample-user-1",
-  name: "Kavindu Perera",
-  initials: "KP",
-  email: "kavindu@example.com",
+  name: "Afeef Zeed",
+  initials: "AZ",
+  email: "afeef@example.com",
   avatarTone: "emerald",
 };
 

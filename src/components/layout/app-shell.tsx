@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { AppFooter } from "@/components/layout/app-footer";
 import { DesktopSidebar } from "@/components/layout/desktop-sidebar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { MobileHeader } from "@/components/layout/mobile-header";
@@ -24,8 +25,9 @@ export function AppShell({
         <MobileHeader member={member} />
 
         <main className="flex-1 w-full min-w-0">
-          <div className="mx-auto w-full max-w-6xl px-4 pt-4 pb-28 sm:px-6 sm:pt-6 lg:px-8 lg:py-8">
-            {children}
+          <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col px-4 pt-4 pb-28 sm:px-6 sm:pt-6 lg:px-8 lg:py-8">
+            <div className="flex-1">{children}</div>
+            <AppFooter className="mt-8 border-t border-border/60 pt-5 pb-2 px-0" />
           </div>
         </main>
       </div>

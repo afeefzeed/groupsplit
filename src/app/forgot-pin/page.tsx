@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, KeyRound, ShieldCheck } from "lucide-react";
+import { AppFooter } from "@/components/layout/app-footer";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { Badge } from "@/components/ui/badge";
@@ -76,6 +77,7 @@ export default function ForgotPinPage() {
           </Link>
         </Card>
       </main>
+      <AppFooter className="mt-auto" />
     </div>
   );
 }
