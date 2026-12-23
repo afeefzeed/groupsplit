@@ -1,0 +1,130 @@
+import { KeyRound, Palette, ShieldCheck, Wallet } from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+import { ThemeSwitcher } from "@/components/layout/theme-switcher";
+import {
+  ChangePinForm,
+  SignOutButton,
+  UpdateProfileForm,
+} from "@/components/settings/account-forms";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusIndicator } from "@/components/ui/status-indicator";
+import { requireAuthenticatedMember } from "@/lib/auth/session";
+
+export const metadata = {
+  title: "Settings",
+};
+
+export default async function SettingsPage() {
+  const member = await requireAuthenticatedMember("/login?next=/settings");
+
+  return (
+    <div className="space-y-5 sm:space-y-6 max-w-3xl">
+      <PageHeader
+        title="Settings"
+        description="Manage your profile, personal PIN, appearance, and account security."
+        actions={<StatusIndicator label={`@${member.username}`} tone="positive" />}
+      />
+
+      {/* Profile management */}
+      <Card padding="md" className="space-y-4">
+        <CardHeader className="mb-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-brand-soft-foreground">
+              {member.initials}
+            </div>
+            <div className="min-w-0">
+              <CardTitle className="truncate">{member.displayName}</CardTitle>
+              <CardDescription className="truncate">
+                One persistent account across all groups
+              </CardDescription>
+            </div>
+          </div>
+          <Badge variant="positive">Active</Badge>
+        </CardHeader>
+
+        <UpdateProfileForm
+          displayName={member.displayName}
+          username={member.username}
+        />
+      </Card>
+
+      {/* PIN security */}
+      <Card padding="md" className="space-y-4">
+        <CardHeader className="mb-0">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-soft-foreground">
+              <KeyRound className="h-[18px] w-[18px]" />
+            </span>
+            <div>
+              <CardTitle>Change PIN</CardTitle>
+              <CardDescription>
+                Verify your current PIN to choose a new 4–6 digit PIN. Stored
+                securely with salted scrypt hashing.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+
+        <ChangePinForm />
+      </Card>
+
+      {/* Appearance */}
+      <Card padding="md" className="space-y-4">
+        <CardHeader className="mb-0">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-soft-foreground">
+              <Palette className="h-[18px] w-[18px]" />
+            </span>
+            <div>
+              <CardTitle>Appearance</CardTitle>
+              <CardDescription>
+                Choose light, dark, or match your device setting. Persisted
+                automatically.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+
+        <ThemeSwitcher variant="segmented" />
+      </Card>
+
+      {/* Default currency */}
+      <Card padding="md" className="space-y-3">
+        <CardHeader className="mb-0">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-text-secondary">
+              <Wallet className="h-[18px] w-[18px]" />
+            </span>
+            <div>
+              <CardTitle>Default currency</CardTitle>
+              <CardDescription>
+                Sri Lankan Rupees (LKR) is the default currency for all groups
+                and hangouts.
+              </CardDescription>
+            </div>
+          </div>
+          <Badge variant="brand">LKR</Badge>
+        </CardHeader>
+      </Card>
+
+      {/* Session & Sign out */}
+      <Card padding="md" className="space-y-4">
+        <CardHeader className="mb-0">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-text-secondary">
+              <ShieldCheck className="h-[18px] w-[18px]" />
+            </span>
+            <div>
+              <CardTitle>Session</CardTitle>
+              <CardDescription>
+                Sign out from this device. Your groups and account remain safe.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <SignOutButton fullWidth />
+      </Card>
+    </div>
+  );
+}

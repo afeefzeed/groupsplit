@@ -1,0 +1,167 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { isSupabasePublicConfigured } from "@/lib/supabase/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export interface GroupActionState {
+  status: "idle" | "error" | "success";
+  message?: string;
+  groupId?: string;
+}
+
+const createGroupSchema = z.object({
+  name: z.string().trim().min(2, "Group name must be at least 2 characters.").max(80),
+  category: z.string().trim().min(2).max(40).default("Friends"),
+  description: z.string().trim().max(240).optional(),
+});
+
+const updateGroupSchema = z.object({
+  groupId: z.string().uuid(),
+  name: z.string().trim().min(2).max(80),
+  category: z.string().trim().min(2).max(40),
+  description: z.string().trim().max(240).optional(),
+});
+
+const uuidSchema = z.string().uuid();
+
+export async function createGroupAction(
+  _prevState: GroupActionState,
+  formData: FormData,
+): Promise<GroupActionState> {
+  if (!isSupabasePublicConfigured()) {
+    return { status: "error", message: "Supabase is not configured." };
+  }
+
+  const parsed = createGroupSchema.safeParse({
+    name: formData.get("name"),
+    category: formData.get("category") ?? "Friends",
+    description: formData.get("description") ?? undefined,
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Invalid group details.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { status: "error", message: "Authentication required." };
+  }
+
+  const { data, error } = await supabase.rpc("create_group", {
+    p_name: parsed.data.name,
+    p_category: parsed.data.category,
+    p_description: parsed.data.description ?? null,
+  });
+
+  if (error) {
+    return { status: "error", message: "Could not create group. Please try again." };
+  }
+
+  const created = Array.isArray(data) ? data[0] : data;
+  revalidatePath("/dashboard");
+  revalidatePath("/groups");
+
+  if (created && typeof created.id === "string") {
+    redirect(`/groups/${created.id}`);
+  }
+
+  return { status: "success", message: "Group created." };
+}
+
+export async function updateGroupAction(
+  _prevState: GroupActionState,
+  formData: FormData,
+): Promise<GroupActionState> {
+  const parsed = updateGroupSchema.safeParse({
+    groupId: formData.get("groupId"),
+    name: formData.get("name"),
+    category: formData.get("category"),
+    description: formData.get("description") ?? undefined,
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Invalid group details.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("groups")
+    .update({
+      name: parsed.data.name,
+      category: parsed.data.category,
+      description: parsed.data.description || null,
+    })
+    .eq("id", parsed.data.groupId);
+
+  if (error) {
+    return { status: "error", message: "Only group administrators can edit group details." };
+  }
+
+  revalidatePath(`/groups/${parsed.data.groupId}`);
+  revalidatePath(`/groups/${parsed.data.groupId}/settings`);
+  revalidatePath("/groups");
+  return { status: "success", message: "Group details updated." };
+}
+
+export async function transferOwnershipAction(
+  groupId: string,
+  newAdminUserId: string,
+): Promise<GroupActionState> {
+  if (!uuidSchema.safeParse(groupId).success || !uuidSchema.safeParse(newAdminUserId).success) {
+    return { status: "error", message: "Invalid member or group identifier." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("transfer_group_ownership", {
+    p_group_id: groupId,
+    p_new_admin_user_id: newAdminUserId,
+  });
+
+  if (error) {
+    return { status: "error", message: "Could not transfer ownership. Ensure you are an admin." };
+  }
+
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath(`/groups/${groupId}/settings`);
+  return { status: "success", message: "Ownership transferred." };
+}
+
+export async function removeGroupMemberAction(
+  groupId: string,
+  memberUserId: string,
+): Promise<GroupActionState> {
+  if (!uuidSchema.safeParse(groupId).success || !uuidSchema.safeParse(memberUserId).success) {
+    return { status: "error", message: "Invalid member or group identifier." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("group_members")
+    .delete()
+    .eq("group_id", groupId)
+    .eq("user_id", memberUserId);
+
+  if (error) {
+    return {
+      status: "error",
+      message: "Could not remove member. A group must always have at least one administrator.",
+    };
+  }
+
+  revalidatePath(`/groups/${groupId}`);
+  revalidatePath(`/groups/${groupId}/settings`);
+  revalidatePath("/groups");
+  return { status: "success", message: "Member removed." };
+}

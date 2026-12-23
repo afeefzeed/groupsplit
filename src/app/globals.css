@@ -1,0 +1,191 @@
+@import "tailwindcss";
+
+/* Use class-based dark mode managed by next-themes */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   GroupSplit Official Palette — Obsidian Slate
+   1. #0B0F14 (Obsidian Black)
+   2. #24303E (Deep Slate)
+   3. #64748B (Cool Slate)
+   4. #CBD5E1 (Mist Slate)
+   5. #F8FAFC (Ice White)
+   ========================================================================== */
+
+:root {
+  /* Core surfaces — Ice White & Mist Slate */
+  --background: #f8fafc;
+  --foreground: #0b0f14;
+  --card: #ffffff;
+  --card-foreground: #0b0f14;
+  --surface-muted: #edf2f7;
+  --surface-elevated: #ffffff;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+
+  /* Text hierarchy */
+  --text-secondary: #24303e;
+  --text-muted: #64748b;
+
+  /* Brand — Deep Slate (#24303E) with Ice White ink */
+  --brand: #24303e;
+  --brand-hover: #0b0f14;
+  --brand-foreground: #f8fafc;
+  --brand-soft: #e2e8f0;
+  --brand-soft-foreground: #0b0f14;
+
+  /* Semantic financial statuses (restrained to harmonize with slate) */
+  --positive: #15803d;
+  --positive-soft: #e6f4ea;
+  --negative: #b91c1c;
+  --negative-soft: #fbe9e9;
+  --warning: #b45309;
+  --warning-soft: #fef3c7;
+  --info: #24303e;
+  --info-soft: #e2e8f0;
+
+  /* Focus ring */
+  --ring: #24303e;
+
+  /* Radii — clean modern fintech geometry */
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+}
+
+.dark {
+  /* Core surfaces — Obsidian Black & Deep Slate */
+  --background: #0b0f14;
+  --foreground: #f8fafc;
+  --card: #151c25;
+  --card-foreground: #f8fafc;
+  --surface-muted: #24303e;
+  --surface-elevated: #1c2530;
+  --border: #24303e;
+  --border-strong: #3c4d61;
+
+  /* Text hierarchy */
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  /* Brand — Ice White (#F8FAFC) with Obsidian Black ink */
+  --brand: #f8fafc;
+  --brand-hover: #cbd5e1;
+  --brand-foreground: #0b0f14;
+  --brand-soft: #24303e;
+  --brand-soft-foreground: #f8fafc;
+
+  /* Semantic financial statuses */
+  --positive: #4ade80;
+  --positive-soft: #10261b;
+  --negative: #f87171;
+  --negative-soft: #2b1416;
+  --warning: #fbbf24;
+  --warning-soft: #2a200e;
+  --info: #cbd5e1;
+  --info-soft: #24303e;
+
+  /* Focus ring */
+  --ring: #cbd5e1;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-foreground: var(--brand-soft-foreground);
+
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    outline-color: var(--ring);
+  }
+}
+
+/* Subtle motion utilities */
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-up 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-fade-in {
+  animation: fade-in 160ms ease-out;
+}
+
+/* Mobile safe-area spacing helpers */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up,
+  .animate-fade-in {
+    animation: none;
+  }
+}

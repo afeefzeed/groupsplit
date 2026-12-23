@@ -1,0 +1,454 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import {
+  deriveInternalAuthPassword,
+  hashPin,
+  verifyDummyPin,
+  verifyPin,
+} from "@/lib/auth/pin";
+import {
+  checkRateLimit,
+  isAccountLocked,
+  resetRateLimitKey,
+} from "@/lib/auth/rate-limit";
+import {
+  GENERIC_AUTH_ERROR,
+  GENERIC_LOCKOUT_ERROR,
+  GENERIC_RATE_LIMIT_ERROR,
+  changePinInputSchema,
+  isValidInternalRedirect,
+  loginInputSchema,
+  registerInputSchema,
+  updateProfileInputSchema,
+  usernameToInternalEmail,
+} from "@/lib/auth/validation";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  getServerSupabaseEnv,
+  isSupabasePublicConfigured,
+  isSupabaseServerConfigured,
+} from "@/lib/supabase/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export interface ActionState {
+  status: "idle" | "error" | "success";
+  message?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+const NOT_CONFIGURED_MESSAGE =
+  "Authentication backend is not configured yet. Set Supabase environment variables in .env.local to enable accounts.";
+
+async function getClientIp(): Promise<string> {
+  const hdrs = await headers();
+  const forwarded = hdrs.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0]?.trim() || "unknown";
+  }
+  return hdrs.get("x-real-ip") ?? "unknown";
+}
+
+function mapZodFieldErrors(
+  issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const issue of issues) {
+    const key = String(issue.path[0] ?? "form");
+    if (!errors[key]) {
+      errors[key] = issue.message;
+    }
+  }
+  return errors;
+}
+
+export async function registerAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  if (!isSupabaseServerConfigured()) {
+    return { status: "error", message: NOT_CONFIGURED_MESSAGE };
+  }
+
+  const parsed = registerInputSchema.safeParse({
+    displayName: formData.get("displayName"),
+    username: formData.get("username"),
+    pin: formData.get("pin"),
+    confirmPin: formData.get("confirmPin"),
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Please check the highlighted fields.",
+      fieldErrors: mapZodFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const ip = await getClientIp();
+  const rateCheck = checkRateLimit(`register:${ip}`, {
+    maxAttempts: 6,
+    windowMs: 60_000,
+  });
+  if (!rateCheck.allowed) {
+    return { status: "error", message: GENERIC_RATE_LIMIT_ERROR };
+  }
+
+  const { displayName, username, pin } = parsed.data;
+  const email = usernameToInternalEmail(username);
+  const admin = createSupabaseAdminClient();
+  const { authDerivationSecret } = getServerSupabaseEnv();
+
+  // Check duplicate username
+  const { data: existingProfile } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("username", username)
+    .maybeSingle();
+
+  if (existingProfile) {
+    return {
+      status: "error",
+      message: "That username is already taken. Try a different one.",
+      fieldErrors: { username: "Username is already taken." },
+    };
+  }
+
+  // Create Supabase Auth user with temporary random password, then update with HMAC(userId:pin)
+  const tempPassword = `${crypto.randomUUID()}-${crypto.randomUUID()}`;
+  const { data: createdUser, error: createUserError } =
+    await admin.auth.admin.createUser({
+      email,
+      password: tempPassword,
+      email_confirm: true,
+      user_metadata: { display_name: displayName, username },
+    });
+
+  if (createUserError || !createdUser.user) {
+    return {
+      status: "error",
+      message: "Unable to create your account right now. Please try again.",
+    };
+  }
+
+  const userId = createdUser.user.id;
+
+  try {
+    const derivedPassword = deriveInternalAuthPassword(
+      userId,
+      pin,
+      authDerivationSecret,
+    );
+    const pinHash = await hashPin(pin);
+
+    const { error: pwUpdateError } = await admin.auth.admin.updateUserById(
+      userId,
+      { password: derivedPassword },
+    );
+    if (pwUpdateError) throw pwUpdateError;
+
+    const { error: profileInsertError } = await admin.from("profiles").insert({
+      id: userId,
+      username,
+      display_name: displayName,
+      default_currency: "LKR",
+    });
+    if (profileInsertError) throw profileInsertError;
+
+    const { error: credInsertError } = await admin.from("credentials").insert({
+      user_id: userId,
+      pin_hash: pinHash,
+      failed_attempts: 0,
+      locked_until: null,
+    });
+    if (credInsertError) throw credInsertError;
+
+    const supabase = await createSupabaseServerClient();
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email,
+      password: derivedPassword,
+    });
+
+    if (signInError) {
+      return {
+        status: "success",
+        message: "Account created! Please sign in with your username and PIN.",
+      };
+    }
+  } catch {
+    // Roll back partially created auth user to prevent orphaned accounts
+    await admin.auth.admin.deleteUser(userId).catch(() => undefined);
+    return {
+      status: "error",
+      message: "Unable to complete registration. Please try again.",
+    };
+  }
+
+  redirect("/dashboard");
+}
+
+export async function loginAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  if (!isSupabaseServerConfigured()) {
+    return { status: "error", message: NOT_CONFIGURED_MESSAGE };
+  }
+
+  const nextPath = isValidInternalRedirect(
+    typeof formData.get("next") === "string"
+      ? (formData.get("next") as string)
+      : null,
+  );
+
+  const parsed = loginInputSchema.safeParse({
+    username: formData.get("username"),
+    pin: formData.get("pin"),
+  });
+
+  if (!parsed.success) {
+    return { status: "error", message: GENERIC_AUTH_ERROR };
+  }
+
+  const { username, pin } = parsed.data;
+  const ip = await getClientIp();
+  const ipLimit = checkRateLimit(`login:ip:${ip}`, {
+    maxAttempts: 12,
+    windowMs: 60_000,
+  });
+  const userLimit = checkRateLimit(`login:user:${username}`, {
+    maxAttempts: 8,
+    windowMs: 60_000,
+  });
+
+  if (!ipLimit.allowed || !userLimit.allowed) {
+    return { status: "error", message: GENERIC_RATE_LIMIT_ERROR };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { authDerivationSecret } = getServerSupabaseEnv();
+
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("id, username")
+    .eq("username", username)
+    .maybeSingle();
+
+  if (!profile) {
+    // Equalize response timing with a dummy scrypt verification to prevent enumeration
+    await verifyDummyPin(pin);
+    return { status: "error", message: GENERIC_AUTH_ERROR };
+  }
+
+  const { data: credential } = await admin
+    .from("credentials")
+    .select("pin_hash, failed_attempts, locked_until")
+    .eq("user_id", profile.id)
+    .maybeSingle();
+
+  if (!credential) {
+    await verifyDummyPin(pin);
+    return { status: "error", message: GENERIC_AUTH_ERROR };
+  }
+
+  if (isAccountLocked(credential.locked_until)) {
+    return { status: "error", message: GENERIC_LOCKOUT_ERROR };
+  }
+
+  const isPinValid = await verifyPin(pin, credential.pin_hash);
+  if (!isPinValid) {
+    // Atomic server-side increment prevents concurrent requests bypassing 5-attempt lockout
+    const { data: failureRows } = await admin.rpc("record_failed_pin_attempt", {
+      p_user_id: profile.id,
+      p_max_attempts: 5,
+      p_lockout_minutes: 15,
+    });
+    const updated = Array.isArray(failureRows) ? failureRows[0] : null;
+    const lockedUntil = updated?.locked_until ?? null;
+
+    return {
+      status: "error",
+      message: lockedUntil ? GENERIC_LOCKOUT_ERROR : GENERIC_AUTH_ERROR,
+    };
+  }
+
+  const email = usernameToInternalEmail(profile.username);
+  const derivedPassword = deriveInternalAuthPassword(
+    profile.id,
+    pin,
+    authDerivationSecret,
+  );
+
+  const supabase = await createSupabaseServerClient();
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email,
+    password: derivedPassword,
+  });
+
+  if (signInError) {
+    return { status: "error", message: GENERIC_AUTH_ERROR };
+  }
+
+  await admin
+    .from("credentials")
+    .update({ failed_attempts: 0, locked_until: null })
+    .eq("user_id", profile.id);
+
+  resetRateLimitKey(`login:user:${username}`);
+  redirect(nextPath);
+}
+
+export async function logoutAction(): Promise<void> {
+  if (isSupabasePublicConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    await supabase.auth.signOut();
+  }
+  redirect("/login");
+}
+
+export async function updateProfileAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  if (!isSupabasePublicConfigured()) {
+    return { status: "error", message: NOT_CONFIGURED_MESSAGE };
+  }
+
+  const parsed = updateProfileInputSchema.safeParse({
+    displayName: formData.get("displayName"),
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Please enter a valid display name.",
+      fieldErrors: mapZodFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { status: "error", message: "Your session has expired. Please sign in again." };
+  }
+
+  const { error: updateError } = await supabase
+    .from("profiles")
+    .update({ display_name: parsed.data.displayName })
+    .eq("id", user.id);
+
+  if (updateError) {
+    return { status: "error", message: "Could not update profile. Please try again." };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/settings");
+  return { status: "success", message: "Profile updated." };
+}
+
+export async function changePinAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  if (!isSupabaseServerConfigured()) {
+    return { status: "error", message: NOT_CONFIGURED_MESSAGE };
+  }
+
+  const parsed = changePinInputSchema.safeParse({
+    currentPin: formData.get("currentPin"),
+    newPin: formData.get("newPin"),
+    confirmNewPin: formData.get("confirmNewPin"),
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Please check the highlighted PIN fields.",
+      fieldErrors: mapZodFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { status: "error", message: "Your session has expired. Please sign in again." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { authDerivationSecret } = getServerSupabaseEnv();
+
+  const { data: credential } = await admin
+    .from("credentials")
+    .select("pin_hash, failed_attempts, locked_until")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!credential) {
+    return { status: "error", message: "Unable to verify current PIN." };
+  }
+
+  if (isAccountLocked(credential.locked_until)) {
+    return { status: "error", message: GENERIC_LOCKOUT_ERROR };
+  }
+
+  const currentValid = await verifyPin(
+    parsed.data.currentPin,
+    credential.pin_hash,
+  );
+  if (!currentValid) {
+    // Atomic server-side increment prevents concurrent lockout bypass
+    const { data: failureRows } = await admin.rpc("record_failed_pin_attempt", {
+      p_user_id: user.id,
+      p_max_attempts: 5,
+      p_lockout_minutes: 15,
+    });
+    const updated = Array.isArray(failureRows) ? failureRows[0] : null;
+    const lockedUntil = updated?.locked_until ?? null;
+
+    return {
+      status: "error",
+      message: lockedUntil ? GENERIC_LOCKOUT_ERROR : "Current PIN is incorrect.",
+      fieldErrors: { currentPin: "Current PIN is incorrect." },
+    };
+  }
+
+  const newPinHash = await hashPin(parsed.data.newPin);
+  const newDerivedPassword = deriveInternalAuthPassword(
+    user.id,
+    parsed.data.newPin,
+    authDerivationSecret,
+  );
+
+  const { error: authPwError } = await admin.auth.admin.updateUserById(user.id, {
+    password: newDerivedPassword,
+  });
+  if (authPwError) {
+    return { status: "error", message: "Could not update PIN. Please try again." };
+  }
+
+  const { error: credUpdateError } = await admin
+    .from("credentials")
+    .update({
+      pin_hash: newPinHash,
+      failed_attempts: 0,
+      locked_until: null,
+      pin_updated_at: new Date().toISOString(),
+    })
+    .eq("user_id", user.id);
+
+  if (credUpdateError) {
+    return { status: "error", message: "Could not save your new PIN. Please try again." };
+  }
+
+  return { status: "success", message: "Your PIN has been changed securely." };
+}
