@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isValidInternalRedirect } from "@/lib/auth/validation";
 import {
   getPublicSupabaseEnv,
   isSupabasePublicConfigured,
@@ -26,8 +27,59 @@ function isProtectedPath(pathname: string): boolean {
 }
 
 /**
+ * Checks locally (0ms, no network call) whether the Supabase auth cookie's
+ * access token is missing, malformed, or expiring within `bufferSeconds`.
+ * When it still has plenty of time left, proxy can skip the duplicate remote
+ * `getUser()` refresh and let the Server Component verify once.
+ */
+function needsTokenRefresh(
+  cookies: Array<{ name: string; value: string }>,
+  bufferSeconds = 60,
+): boolean {
+  try {
+    const authCookies = cookies
+      .filter((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    if (authCookies.length === 0) return true;
+
+    let raw = authCookies.map((c) => c.value).join("");
+    if (raw.startsWith("base64-")) {
+      const b64 = raw.slice(7).replace(/-/g, "+").replace(/_/g, "/");
+      raw = atob(b64);
+    }
+
+    const parsed = JSON.parse(raw) as {
+      access_token?: string;
+      expires_at?: number;
+    };
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (typeof parsed.expires_at === "number") {
+      return parsed.expires_at - nowSec <= bufferSeconds;
+    }
+
+    if (typeof parsed.access_token === "string") {
+      const parts = parsed.access_token.split(".");
+      if (parts.length !== 3) return true;
+      const payloadJson = atob(parts[1]!.replace(/-/g, "+").replace(/_/g, "/"));
+      const payload = JSON.parse(payloadJson) as { exp?: number };
+      if (typeof payload.exp === "number") {
+        return payload.exp - nowSec <= bufferSeconds;
+      }
+    }
+
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Next.js 16 Proxy:
- * - Refreshes Supabase Auth session cookies on incoming requests.
+ * - Refreshes Supabase Auth session cookies whenever the access token is expired
+ *   or expiring soon, so protected Server Components never silently bounce the
+ *   user back to `/login` -> `/dashboard`.
  * - Performs optimistic redirect to `/login?next=...` for unauthenticated requests
  *   targeting protected routes.
  *
@@ -55,11 +107,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  // Fast optimistic check: if no Supabase auth cookie exists at all, redirect
-  // immediately without paying a remote network round-trip.
-  const hasAuthCookie = request.cookies
-    .getAll()
-    .some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"));
+  const allCookies = request.cookies.getAll();
+  const hasAuthCookie = allCookies.some(
+    (c) => c.name.startsWith("sb-") && c.name.includes("auth-token"),
+  );
 
   if (!hasAuthCookie) {
     if (isProtectedPath(pathname)) {
@@ -70,10 +121,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  // For authenticated page navigations, let `src/app/(app)/layout.tsx` perform
-  // the single authoritative `supabase.auth.getUser()` check (eliminates the
-  // duplicate ~300ms Auth round-trip on every tab click).
-  if (isProtectedPath(pathname)) {
+  // Fast path: access token still has > 60s left, so skip the duplicate remote
+  // Auth round-trip and let `src/app/(app)/layout.tsx` verify once.
+  if (isProtectedPath(pathname) && !needsTokenRefresh(allCookies)) {
     return NextResponse.next({ request });
   }
 
@@ -101,8 +151,25 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (!user && isProtectedPath(pathname)) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", pathname);
+    const redirectRes = NextResponse.redirect(loginUrl);
+    for (const cookie of response.cookies.getAll()) {
+      redirectRes.cookies.set(cookie);
+    }
+    return redirectRes;
+  }
+
   if (user && (pathname === "/login" || pathname === "/register")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    const nextPath = isValidInternalRedirect(
+      request.nextUrl.searchParams.get("next"),
+    );
+    const redirectRes = NextResponse.redirect(new URL(nextPath, request.url));
+    for (const cookie of response.cookies.getAll()) {
+      redirectRes.cookies.set(cookie);
+    }
+    return redirectRes;
   }
 
   return response;
