@@ -1,21 +1,26 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, Receipt, Settings, Users } from "lucide-react";
+import { ArrowLeft, BarChart3, CalendarDays, Receipt, Settings, Users } from "lucide-react";
 import { z } from "zod";
 import {
   AddFriendToGroupCard,
   type AddableFriendOption,
 } from "@/components/groups/add-friend-to-group-card";
 import { LeaveGroupButton } from "@/components/groups/group-lifecycle-actions";
+import { RepeatExpenseButton } from "@/components/groups/repeat-expense-button";
+import { ShareGroupSummaryButton } from "@/components/groups/share-group-summary-button";
 import { CreateHangoutSheetButton } from "@/components/hangouts/create-hangout-sheet";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
+import { calculatePairwiseDebtsMinor } from "@/lib/domain/balances";
 import { formatLKRMinor } from "@/lib/domain/money";
+import { simplifyDebtsMinor } from "@/lib/domain/simplify-debts";
 import type { FriendListItem } from "@/lib/friends/actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getTodaySLDate } from "@/lib/utils/date";
 
 export const metadata = {
   title: "Group Details",
@@ -32,7 +37,7 @@ export default async function GroupDetailPage({
   const supabase = await createSupabaseServerClient();
 
   // Explicit permitted columns — NEVER `invite_code`
-  const [groupRes, membersRes, hangoutsRes, expensesRes] = await Promise.all([
+  const [groupRes, membersRes, hangoutsRes, expensesRes, settlementsRes] = await Promise.all([
     supabase
       .from("groups")
       .select("id, name, category, description, default_currency, created_at")
@@ -52,6 +57,10 @@ export default async function GroupDetailPage({
       .select("id, hangout_id, title, amount_lkr_minor, paid_by, split_method, incurred_on, status")
       .eq("group_id", id)
       .order("incurred_on", { ascending: false }),
+    supabase
+      .from("settlements")
+      .select("id, group_id, from_user_id, to_user_id, amount_lkr_minor, status")
+      .eq("group_id", id),
   ]);
 
   const group = groupRes.data;
@@ -120,6 +129,71 @@ export default async function GroupDetailPage({
     splitsByExpense.set(s.expense_id, list);
   }
 
+  // Group spending stats (total, this month vs last month, paid per member)
+  const totalSpendMinor = expenses.reduce((sum, e) => sum + Number(e.amount_lkr_minor), 0);
+  const todayStr = getTodaySLDate();
+  const currentMonth = todayStr.slice(0, 7);
+  const prevDate = new Date(`${todayStr.slice(0, 7)}-01T00:00:00Z`);
+  prevDate.setUTCMonth(prevDate.getUTCMonth() - 1);
+  const lastMonth = `${prevDate.getUTCFullYear()}-${String(prevDate.getUTCMonth() + 1).padStart(2, "0")}`;
+
+  const thisMonthMinor = expenses
+    .filter((e) => e.incurred_on.startsWith(currentMonth))
+    .reduce((sum, e) => sum + Number(e.amount_lkr_minor), 0);
+  const lastMonthMinor = expenses
+    .filter((e) => e.incurred_on.startsWith(lastMonth))
+    .reduce((sum, e) => sum + Number(e.amount_lkr_minor), 0);
+
+  const paidByMember = new Map<string, number>();
+  for (const e of expenses) {
+    paidByMember.set(e.paid_by, (paidByMember.get(e.paid_by) ?? 0) + Number(e.amount_lkr_minor));
+  }
+  const spendLeaderboard = [...paidByMember.entries()]
+    .map(([uid, amountMinor]) => ({ uid, name: nameOf(uid), amountMinor }))
+    .sort((a, b) => b.amountMinor - a.amountMinor);
+  const maxPaidMinor = spendLeaderboard[0]?.amountMinor ?? 1;
+
+  // Smart Settle summary for WhatsApp / share export
+  const pairwise = calculatePairwiseDebtsMinor(
+    expenses.map((e) => ({
+      id: e.id,
+      groupId: group.id,
+      hangoutId: e.hangout_id,
+      paidBy: e.paid_by,
+      amountMinor: Number(e.amount_lkr_minor),
+      status: "active",
+    })),
+    (splitsRes.data ?? []).map((s) => ({
+      expenseId: s.expense_id,
+      userId: s.user_id,
+      shareMinor: Number(s.share_lkr_minor),
+    })),
+    (settlementsRes.data ?? []).map((s) => ({
+      id: s.id,
+      groupId: s.group_id,
+      fromUserId: s.from_user_id,
+      toUserId: s.to_user_id,
+      amountMinor: Number(s.amount_lkr_minor),
+      status: s.status as "pending" | "confirmed" | "rejected" | "cancelled" | "reversed",
+    })),
+  );
+  const settlePlan = simplifyDebtsMinor(pairwise);
+  const summaryLines = [
+    `${group.name} — GroupSplit Summary`,
+    `Total spend: ${formatLKRMinor(totalSpendMinor)} (${expenses.length} expenses)`,
+    ...(spendLeaderboard[0]
+      ? [`Top payer: ${spendLeaderboard[0].name} (${formatLKRMinor(spendLeaderboard[0].amountMinor)})`]
+      : []),
+    "",
+    settlePlan.transfers.length === 0
+      ? "All settled up!"
+      : "Settle plan:",
+    ...settlePlan.transfers.map(
+      (t) => `• ${nameOf(t.fromUserId)} → ${nameOf(t.toUserId)}: ${formatLKRMinor(t.amountMinor)}`,
+    ),
+  ];
+  const groupSummaryText = summaryLines.join("\n");
+
   return (
     <div className="space-y-5 sm:space-y-6">
       <Link
@@ -140,6 +214,9 @@ export default async function GroupDetailPage({
               defaultGroupId={group.id}
               groups={[{ id: group.id, name: group.name, members: memberOptions }]}
             />
+            {expenses.length > 0 ? (
+              <ShareGroupSummaryButton summaryText={groupSummaryText} />
+            ) : null}
             {isAdmin ? (
               <Link
                 href={`/groups/${group.id}/settings`}
@@ -157,6 +234,64 @@ export default async function GroupDetailPage({
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
         <div className="space-y-5 lg:col-span-7">
+          {/* Group spending stats & visual bar chart */}
+          {expenses.length > 0 ? (
+            <Card padding="md" className="space-y-4">
+              <CardHeader className="mb-0">
+                <div>
+                  <CardTitle>Spending insights</CardTitle>
+                  <CardDescription>
+                    Total spend &amp; who paid the most
+                  </CardDescription>
+                </div>
+                <BarChart3 className="h-4 w-4 text-brand" />
+              </CardHeader>
+
+              <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-muted/50 p-3 text-xs">
+                <div>
+                  <p className="text-text-muted">Total</p>
+                  <p className="mt-0.5 font-semibold tabular-nums text-foreground">
+                    {formatLKRMinor(totalSpendMinor, { hideZeroDecimals: true })}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-text-muted">This month</p>
+                  <p className="mt-0.5 font-semibold tabular-nums text-foreground">
+                    {formatLKRMinor(thisMonthMinor, { hideZeroDecimals: true })}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-text-muted">Last month</p>
+                  <p className="mt-0.5 font-semibold tabular-nums text-text-secondary">
+                    {formatLKRMinor(lastMonthMinor, { hideZeroDecimals: true })}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {spendLeaderboard.map((item) => {
+                  const pct = Math.max(4, Math.round((item.amountMinor / maxPaidMinor) * 100));
+                  return (
+                    <div key={item.uid} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="truncate font-medium text-foreground">{item.name}</span>
+                        <span className="font-semibold tabular-nums text-text-secondary">
+                          {formatLKRMinor(item.amountMinor)}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+                        <div
+                          className="h-full rounded-full bg-brand transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          ) : null}
+
           {/* Expenses & exact split breakdown */}
           <Card padding="md" className="space-y-3">
             <CardHeader className="mb-1">
@@ -204,18 +339,23 @@ export default async function GroupDetailPage({
                       </div>
 
                       {splits.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {splits.map((s) => (
-                            <span
-                              key={s.userId}
-                              className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[11px] text-text-secondary"
-                            >
-                              <span>{nameOf(s.userId)}</span>
-                              <span className="font-semibold tabular-nums text-foreground">
-                                {formatLKRMinor(s.shareMinor)}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-1.5">
+                            {splits.map((s) => (
+                              <span
+                                key={s.userId}
+                                className="inline-flex items-center gap-1 rounded-lg bg-surface-muted px-2 py-1 text-[11px] text-text-secondary"
+                              >
+                                <span>{nameOf(s.userId)}</span>
+                                <span className="font-semibold tabular-nums text-foreground">
+                                  {formatLKRMinor(s.shareMinor)}
+                                </span>
                               </span>
-                            </span>
-                          ))}
+                            ))}
+                          </div>
+                          {expense.hangout_id ? (
+                            <RepeatExpenseButton expenseId={expense.id} />
+                          ) : null}
                         </div>
                       ) : null}
                     </li>

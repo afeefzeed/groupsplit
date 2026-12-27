@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, Textarea } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
+import { splitExpenseByWeightsMinor } from "@/lib/domain/custom-splits";
 import {
   formatLKRMinor,
   parseLKRToMinor,
@@ -39,6 +40,11 @@ export function AddExpenseSheetButton({
   const [scanningBill, setScanningBill] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [paidById, setPaidById] = useState(currentUserId);
+  const [splitMethod, setSplitMethod] = useState<"equal" | "exact" | "shares">("equal");
+  const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
+  const [weightInputs, setWeightInputs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(participants.map((p) => [p.id, "1"])),
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>(
     participants.map((p) => p.id),
   );
@@ -53,17 +59,43 @@ export function AddExpenseSheetButton({
   const sharePreview = useMemo(() => {
     try {
       const minor = parseLKRToMinor(amountInput);
-      const splits = splitExpenseEquallyMinor(minor, selectedIds);
       const nameMap = new Map(participants.map((p) => [p.id, p.displayName]));
-      return splits.map((s) => ({
-        userId: s.userId,
-        name: nameMap.get(s.userId) ?? "Member",
-        shareMinor: s.shareMinor,
-      }));
+
+      if (splitMethod === "equal") {
+        return splitExpenseEquallyMinor(minor, selectedIds).map((s) => ({
+          userId: s.userId,
+          name: nameMap.get(s.userId) ?? "Member",
+          shareMinor: s.shareMinor,
+        }));
+      }
+
+      if (splitMethod === "shares") {
+        const weights = selectedIds.map((id) => ({
+          userId: id,
+          weight: Number(weightInputs[id] ?? "0"),
+        }));
+        return splitExpenseByWeightsMinor(minor, weights).map((s) => ({
+          userId: s.userId,
+          name: nameMap.get(s.userId) ?? "Member",
+          shareMinor: s.shareMinor,
+        }));
+      }
+
+      return selectedIds
+        .map((id) => {
+          const raw = (exactInputs[id] ?? "").trim();
+          if (!raw) return null;
+          return {
+            userId: id,
+            name: nameMap.get(id) ?? "Member",
+            shareMinor: parseLKRToMinor(raw),
+          };
+        })
+        .filter((x): x is { userId: string; name: string; shareMinor: number } => Boolean(x));
     } catch {
       return [];
     }
-  }, [amountInput, selectedIds, participants]);
+  }, [amountInput, selectedIds, participants, splitMethod, exactInputs, weightInputs]);
 
   function toggleParticipant(id: string) {
     setSelectedIds((prev) =>
@@ -78,6 +110,9 @@ export function AddExpenseSheetButton({
     setTitleInput("");
     setNotesInput("");
     setPaidById(currentUserId);
+    setSplitMethod("equal");
+    setExactInputs({});
+    setWeightInputs(Object.fromEntries(participants.map((p) => [p.id, "1"])));
     setSelectedIds(participants.map((p) => p.id));
     setDismissedSuccess(true);
     setOpen(true);
@@ -196,6 +231,7 @@ export function AddExpenseSheetButton({
         ) : (
           <form action={formAction} onSubmit={handleSubmit} className="space-y-4">
             <input type="hidden" name="hangoutId" value={hangoutId} />
+            <input type="hidden" name="splitMethod" value={splitMethod} />
 
             {state.status === "error" && state.message ? (
               <div
@@ -311,28 +347,80 @@ export function AddExpenseSheetButton({
             </div>
 
             <div className="space-y-2">
-              <p className="text-sm font-medium text-foreground">
-                Split equally among ({selectedIds.length})
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-foreground">
+                  Split ({selectedIds.length})
+                </p>
+                <div className="inline-flex rounded-lg border border-border bg-surface-muted p-0.5 text-[11px] font-semibold">
+                  {(["equal", "exact", "shares"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setSplitMethod(m)}
+                      className={`cursor-pointer rounded-md px-2.5 py-1 capitalize transition-colors ${
+                        splitMethod === m
+                          ? "bg-card text-foreground shadow-sm"
+                          : "text-text-muted hover:text-foreground"
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="space-y-1 rounded-xl border border-border bg-surface-muted/40 p-2">
-                {participants.map((p) => (
-                  <label
-                    key={p.id}
-                    className="flex min-h-11 items-center gap-3 rounded-lg px-2.5 cursor-pointer hover:bg-surface-muted"
-                  >
-                    <input
-                      type="checkbox"
-                      name="participantIds"
-                      value={p.id}
-                      checked={selectedIds.includes(p.id)}
-                      onChange={() => toggleParticipant(p.id)}
-                      className="h-4 w-4 accent-[var(--brand)] rounded"
-                    />
-                    <span className="text-sm font-medium text-foreground truncate">
-                      {p.displayName}
-                    </span>
-                  </label>
-                ))}
+                {participants.map((p) => {
+                  const checked = selectedIds.includes(p.id);
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2.5 hover:bg-surface-muted"
+                    >
+                      <label className="flex min-w-0 flex-1 items-center gap-3 cursor-pointer py-1.5">
+                        <input
+                          type="checkbox"
+                          name="participantIds"
+                          value={p.id}
+                          checked={checked}
+                          onChange={() => toggleParticipant(p.id)}
+                          className="h-4 w-4 accent-[var(--brand)] rounded"
+                        />
+                        <span className="text-sm font-medium text-foreground truncate">
+                          {p.displayName}
+                        </span>
+                      </label>
+                      {checked && splitMethod === "exact" ? (
+                        <input
+                          type="text"
+                          name={`exact_${p.id}`}
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          value={exactInputs[p.id] ?? ""}
+                          onChange={(e) =>
+                            setExactInputs((prev) => ({ ...prev, [p.id]: e.target.value }))
+                          }
+                          className="min-h-9 w-24 rounded-lg border border-border bg-card px-2 text-right text-xs font-semibold tabular-nums text-foreground"
+                        />
+                      ) : null}
+                      {checked && splitMethod === "shares" ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            name={`weight_${p.id}`}
+                            min="0.5"
+                            step="0.5"
+                            value={weightInputs[p.id] ?? "1"}
+                            onChange={(e) =>
+                              setWeightInputs((prev) => ({ ...prev, [p.id]: e.target.value }))
+                            }
+                            className="min-h-9 w-16 rounded-lg border border-border bg-card px-2 text-right text-xs font-semibold tabular-nums text-foreground"
+                          />
+                          <span className="text-[11px] text-text-muted">×</span>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

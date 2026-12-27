@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { simplifyDebtsMinor } from "../src/lib/domain/simplify-debts.ts";
 import { parseQuickExpense } from "../src/lib/domain/quick-expense-parser.ts";
+import { splitExpenseByWeightsMinor } from "../src/lib/domain/custom-splits.ts";
 
 describe("Smart Debt Simplification (min-cash-flow)", () => {
   it("reduces chain debt A -> B -> C to a single transfer A -> C", () => {
@@ -89,5 +90,17 @@ describe("Quick Expense natural-language parser", () => {
     assert.equal(res.amount, "1250.50");
     assert.equal(res.title, "Uber");
     assert.equal(res.paidById, "u2");
+  });
+});
+
+describe("Custom weighted splits", () => {
+  it("splits LKR 1,000 in 2:1 ratio with deterministic remainder", () => {
+    const res = splitExpenseByWeightsMinor(100000, [
+      { userId: "a", weight: 2 },
+      { userId: "b", weight: 1 },
+    ]);
+    assert.equal(res[0]!.shareMinor + res[1]!.shareMinor, 100000);
+    assert.equal(res[0]!.shareMinor, 66667);
+    assert.equal(res[1]!.shareMinor, 33333);
   });
 });

@@ -44,6 +44,18 @@ export function NotificationsPermissionCard() {
       try {
         const reg = await navigator.serviceWorker?.ready;
         if (reg) {
+          const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+          if (vapidKey && reg.pushManager) {
+            const sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: vapidKey,
+            });
+            await fetch("/api/push/subscribe", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(sub.toJSON()),
+            });
+          }
           await reg.showNotification("GroupSplit alerts enabled", {
             body: "You're ready for payment claim & loan alerts on this device.",
             icon: "/brand/groupsplit-symbol.svg",
