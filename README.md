@@ -50,8 +50,11 @@ It answers two simple questions at any time:
 
 ### Exact Splitting & Balances
 - **Integer Minor-Unit LKR Math** — Stored in integer cents (`bigint`) with deterministic rounding so money is never lost or created.
+- **Quick Fill (Type-to-Add Expense)** — Type a line like *"Paid 4500 for dinner with Zimam"* or *"2.5k pizza with @zimam"* to auto-fill amount, title, payer, and participants instantly (runs locally with zero API cost).
+- **AI Restaurant Bill Scanner (Optional)** — Snap or upload a restaurant bill photo inside **Add Expense** to auto-fill the total, venue title, and item notes via Gemini 2.5 Flash (photo is never stored or used as payment proof).
+- **Smart Settle Plan** — Automatically simplifies messy group debts into the fewest possible transfers (e.g., *A → B → C* becomes a single *A → C* transfer).
 - **Automatic Netting** — Shows clean **To Give** and **To Receive** totals per person (e.g., if you owe LKR 1,000 and they owe you LKR 1,000, it nets to zero).
-- **WhatsApp Reminders** — One-tap friendly payment reminder link (`wa.me`) on `/balances`.
+- **English / Singlish / தமிழ் Reminders** — One-tap WhatsApp reminder sheet on `/balances` with polite templates in English, Singlish, and Tamil.
 
 ### Partial Payments & Confirmations
 - **Mark as Paid** — Debtors can submit any partial or full payment amount up to what they owe.
@@ -100,7 +103,8 @@ It answers two simple questions at any time:
 | `/groups/[id]/settings` | Admin-only invite code viewer/rotator, edit group, manage members, delete group |
 | `/hangouts` | Separate **Friends Hangouts** and **Group Hangouts** lists + create button |
 | `/hangouts/[id]` | Hangout details, expenses, equal splits, edit/add participant, reverse expense |
-| `/balances` | Net **I Have to Give** / **They Have to Give Me** by person + **Mark as Paid** + WhatsApp reminder |
+| `/balances` | Net **I Have to Give** / **They Have to Give Me**, **Smart Settle Plan**, **Mark as Paid**, and English/Singlish/தமிழ் WhatsApp reminders |
+| `/api/scan-bill` | Server-only Gemini Vision endpoint that prefills expenses from a bill photo |
 | `/loans`, `/loans/[id]` | Personal loans dashboard, acknowledgement, disputes, and partial repayments |
 | `/settlements` | Pending payment claims (Confirm / Reject / Cancel) and immutable history |
 | `/notifications` | Real-time in-app alerts formatted in `Asia/Colombo` time |
@@ -178,6 +182,7 @@ cp .env.example .env.local
 | `AUTH_DERIVATION_SECRET` | **Server-only** secret, minimum 32 characters |
 | `NEXT_PUBLIC_APP_URL` | App URL (e.g., `http://localhost:3000`) |
 | `NEXT_PUBLIC_DEFAULT_CURRENCY` | `LKR` |
+| `GEMINI_API_KEY` | *(Optional, **server-only**)* Enables AI restaurant bill photo scanning via `/api/scan-bill` |
 
 > Generate `AUTH_DERIVATION_SECRET` with:
 > ```bash
@@ -203,7 +208,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ```bash
 npm run dev      # Start local development server
-npm test         # Run unit & SQL security invariant tests (53 tests)
+npm test         # Run unit & SQL security invariant tests (59 tests)
 npm run lint     # Run ESLint checks
 npx tsc --noEmit # Run TypeScript strict type checking
 npm run build    # Create optimized production build
@@ -219,6 +224,7 @@ src/
 ├── proxy.ts               # Auth cookie refresh & route protection proxy
 ├── app/
 │   ├── (app)/             # Authenticated routes (dashboard, friends, groups, hangouts, balances, loans, settlements, notifications, settings, admin)
+│   ├── api/scan-bill/     # Optional Gemini bill photo scanner route
 │   ├── auth/callback/     # Google OAuth PKCE callback
 │   ├── login/             # Sign in page
 │   ├── register/          # Registration page
