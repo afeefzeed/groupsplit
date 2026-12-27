@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, MessageCircle, Scale } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, MessageCircle, Scale, Sparkles } from "lucide-react";
 import { MarkAsPaidButton } from "@/components/balances/mark-paid-sheet";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { requireAuthenticatedMember } from "@/lib/auth/session";
 import { loadUserLedgerSnapshot } from "@/lib/data/live-queries";
 import { aggregateBalancesByPerson } from "@/lib/domain/balances";
 import { formatLKRMinor } from "@/lib/domain/money";
+import { simplifyDebtsMinor } from "@/lib/domain/simplify-debts";
 
 export const metadata = {
   title: "Balances",
@@ -19,6 +20,7 @@ export default async function BalancesPage() {
   const snapshot = await loadUserLedgerSnapshot(member.id);
 
   const byPerson = aggregateBalancesByPerson(member.id, snapshot.debts);
+  const simplified = simplifyDebtsMinor(snapshot.debts);
 
   const isSettled =
     byPerson.iHaveToGiveByPerson.length === 0 &&
@@ -54,6 +56,49 @@ export default async function BalancesPage() {
           </p>
         </Card>
       </div>
+
+      {/* Smart debt simplification suggestion (only when transfers can be reduced) */}
+      {simplified.savedCount > 0 ? (
+        <Card padding="md" className="space-y-3 border-brand/25 bg-brand-soft/30">
+          <CardHeader className="mb-0">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <div>
+                <CardTitle>Smart settle plan</CardTitle>
+                <CardDescription>
+                  Reduce {simplified.originalCount} debts to just{" "}
+                  {simplified.simplifiedCount} transfer
+                  {simplified.simplifiedCount === 1 ? "" : "s"}.
+                </CardDescription>
+              </div>
+            </div>
+            <Badge variant="brand">Save {simplified.savedCount}</Badge>
+          </CardHeader>
+          <ul className="divide-y divide-border/70">
+            {simplified.transfers.map((t) => (
+              <li
+                key={`${t.fromUserId}-${t.toUserId}`}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0 text-foreground">
+                  <span className="font-medium truncate">
+                    {t.fromUserId === member.id ? "You" : nameOf(t.fromUserId)}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                  <span className="font-medium truncate">
+                    {t.toUserId === member.id ? "You" : nameOf(t.toUserId)}
+                  </span>
+                </span>
+                <span className="font-semibold tabular-nums text-foreground">
+                  {formatLKRMinor(t.amountMinor)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       {isSettled ? (
         <EmptyState

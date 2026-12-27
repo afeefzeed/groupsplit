@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Plus } from "lucide-react";
+import { AlertCircle, CheckCircle2, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, Textarea } from "@/components/ui/select";
@@ -11,6 +11,7 @@ import {
   parseLKRToMinor,
   splitExpenseEquallyMinor,
 } from "@/lib/domain/money";
+import { parseQuickExpense } from "@/lib/domain/quick-expense-parser";
 import {
   createExpenseAction,
   type ExpenseActionState,
@@ -30,7 +31,11 @@ export function AddExpenseSheetButton({
 }) {
   const [open, setOpen] = useState(false);
   const [dismissedSuccess, setDismissedSuccess] = useState(false);
+  const [quickText, setQuickText] = useState("");
+  const [quickHint, setQuickHint] = useState<string | null>(null);
   const [amountInput, setAmountInput] = useState("");
+  const [titleInput, setTitleInput] = useState("");
+  const [paidById, setPaidById] = useState(currentUserId);
   const [selectedIds, setSelectedIds] = useState<string[]>(
     participants.map((p) => p.id),
   );
@@ -64,10 +69,43 @@ export function AddExpenseSheetButton({
   }
 
   function handleOpen() {
+    setQuickText("");
+    setQuickHint(null);
     setAmountInput("");
+    setTitleInput("");
+    setPaidById(currentUserId);
     setSelectedIds(participants.map((p) => p.id));
     setDismissedSuccess(true);
     setOpen(true);
+  }
+
+  function handleQuickFill() {
+    const parsed = parseQuickExpense(quickText, participants, currentUserId);
+    const applied: string[] = [];
+
+    if (parsed.amount) {
+      setAmountInput(parsed.amount);
+      applied.push(`LKR ${parsed.amount}`);
+    }
+    if (parsed.title) {
+      setTitleInput(parsed.title);
+      applied.push(parsed.title);
+    }
+    if (parsed.paidById) {
+      setPaidById(parsed.paidById);
+      const payer = participants.find((p) => p.id === parsed.paidById);
+      if (payer) applied.push(`paid by ${payer.displayName.split(" ")[0]}`);
+    }
+    if (parsed.participantIds.length > 0) {
+      setSelectedIds(parsed.participantIds);
+      applied.push(`${parsed.participantIds.length} people`);
+    }
+
+    setQuickHint(
+      applied.length > 0
+        ? `Filled: ${applied.join(" · ")}`
+        : "Try: Paid 4500 for dinner with Zimam",
+    );
   }
 
   function handleSubmit() {
@@ -118,6 +156,44 @@ export function AddExpenseSheetButton({
               </div>
             ) : null}
 
+            {/* Smart Type-to-Add quick parser */}
+            <div className="rounded-xl border border-brand/25 bg-brand-soft/40 p-3 space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand-soft-foreground">
+                <Sparkles className="h-3.5 w-3.5 text-brand" />
+                Quick fill
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={quickText}
+                  onChange={(e) => setQuickText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleQuickFill();
+                    }
+                  }}
+                  placeholder="e.g., Paid 4500 for dinner with Zimam"
+                  aria-label="Quick fill expense"
+                  disabled={isPending}
+                  className="min-h-11 flex-1 min-w-0 rounded-[var(--radius-control)] border border-border bg-card px-3 text-sm text-foreground placeholder:text-text-muted focus:border-brand focus:outline-2 focus:outline-offset-0 focus:outline-brand/25"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="min-h-11 shrink-0"
+                  disabled={isPending || !quickText.trim()}
+                  onClick={handleQuickFill}
+                >
+                  Fill
+                </Button>
+              </div>
+              {quickHint ? (
+                <p className="text-[11px] text-text-secondary">{quickHint}</p>
+              ) : null}
+            </div>
+
             <Input
               name="amount"
               label="Amount (LKR)"
@@ -134,12 +210,20 @@ export function AddExpenseSheetButton({
               name="title"
               label="Expense title"
               placeholder="e.g., Dinner bill"
+              value={titleInput}
+              onChange={(e) => setTitleInput(e.target.value)}
               required
               disabled={isPending}
             />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Select name="paidBy" label="Paid by" defaultValue={currentUserId} required>
+              <Select
+                name="paidBy"
+                label="Paid by"
+                value={paidById}
+                onChange={(e) => setPaidById(e.target.value)}
+                required
+              >
                 {participants.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.displayName}
