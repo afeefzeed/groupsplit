@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, MessageCircle, Scale, Sparkles } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Scale, Sparkles } from "lucide-react";
 import { MarkAsPaidButton } from "@/components/balances/mark-paid-sheet";
+import { WhatsappReminderButton } from "@/components/balances/whatsapp-reminder-button";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -229,8 +230,6 @@ export default async function BalancesPage() {
                 {byPerson.theyHaveToGiveMeByPerson.map((person) => {
                   const personName = nameOf(person.personId);
                   const groupLabels = person.groups.map((s) => groupNameOf(s.groupId)).join(", ");
-                  const waText = `Hey ${personName}, friendly reminder — ${formatLKRMinor(person.netMinor)} is pending on GroupSplit${groupLabels ? ` (${groupLabels})` : ""}.`;
-                  const waUrl = `https://wa.me/?text=${encodeURIComponent(waText)}`;
 
                   return (
                   <li
@@ -250,15 +249,11 @@ export default async function BalancesPage() {
                         <p className="text-base font-semibold tabular-nums text-positive">
                           {formatLKRMinor(person.netMinor)}
                         </p>
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Remind ${personName} on WhatsApp`}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-positive transition-colors hover:bg-positive-soft"
-                        >
-                          <MessageCircle className="h-4 w-4" />
-                        </a>
+                        <WhatsappReminderButton
+                          personName={personName}
+                          amountText={formatLKRMinor(person.netMinor)}
+                          contextLabel={groupLabels}
+                        />
                       </div>
                     </div>
 

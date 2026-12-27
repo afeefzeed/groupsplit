@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Plus, Sparkles } from "lucide-react";
+import { useActionState, useMemo, useRef, useState } from "react";
+import { AlertCircle, Camera, CheckCircle2, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, Textarea } from "@/components/ui/select";
@@ -35,6 +35,9 @@ export function AddExpenseSheetButton({
   const [quickHint, setQuickHint] = useState<string | null>(null);
   const [amountInput, setAmountInput] = useState("");
   const [titleInput, setTitleInput] = useState("");
+  const [notesInput, setNotesInput] = useState("");
+  const [scanningBill, setScanningBill] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [paidById, setPaidById] = useState(currentUserId);
   const [selectedIds, setSelectedIds] = useState<string[]>(
     participants.map((p) => p.id),
@@ -73,10 +76,58 @@ export function AddExpenseSheetButton({
     setQuickHint(null);
     setAmountInput("");
     setTitleInput("");
+    setNotesInput("");
     setPaidById(currentUserId);
     setSelectedIds(participants.map((p) => p.id));
     setDismissedSuccess(true);
     setOpen(true);
+  }
+
+  async function handleBillFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setScanningBill(true);
+    setQuickHint("Reading bill photo...");
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/scan-bill", { method: "POST", body });
+      const data = (await res.json()) as {
+        title?: string | null;
+        amount?: string | null;
+        notes?: string | null;
+        error?: string;
+      };
+
+      if (!res.ok) {
+        setQuickHint(data.error ?? "Could not scan the bill right now.");
+        return;
+      }
+
+      const applied: string[] = [];
+      if (data.amount) {
+        setAmountInput(data.amount);
+        applied.push(`LKR ${data.amount}`);
+      }
+      if (data.title) {
+        setTitleInput(data.title);
+        applied.push(data.title);
+      }
+      if (data.notes) {
+        setNotesInput(data.notes);
+      }
+      setQuickHint(
+        applied.length > 0
+          ? `Scanned: ${applied.join(" · ")}`
+          : "Couldn't spot the total clearly — please check manually.",
+      );
+    } catch {
+      setQuickHint("Could not reach the bill scanner right now.");
+    } finally {
+      setScanningBill(false);
+    }
   }
 
   function handleQuickFill() {
@@ -156,11 +207,30 @@ export function AddExpenseSheetButton({
               </div>
             ) : null}
 
-            {/* Smart Type-to-Add quick parser */}
+            {/* Smart Type-to-Add quick parser + Bill photo scanner */}
             <div className="rounded-xl border border-brand/25 bg-brand-soft/40 p-3 space-y-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand-soft-foreground">
-                <Sparkles className="h-3.5 w-3.5 text-brand" />
-                Quick fill
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand-soft-foreground">
+                  <Sparkles className="h-3.5 w-3.5 text-brand" />
+                  Quick fill
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  onChange={handleBillFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={isPending || scanningBill}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-60 cursor-pointer"
+                >
+                  <Camera className="h-3.5 w-3.5 text-brand" />
+                  {scanningBill ? "Scanning..." : "Scan bill"}
+                </button>
               </div>
               <div className="flex gap-2">
                 <input
@@ -290,7 +360,9 @@ export function AddExpenseSheetButton({
             <Textarea
               name="description"
               label="Notes (optional)"
-              placeholder="Receipt note or split detail"
+              placeholder="Item breakdown or split detail"
+              value={notesInput}
+              onChange={(e) => setNotesInput(e.target.value)}
               disabled={isPending}
             />
 
