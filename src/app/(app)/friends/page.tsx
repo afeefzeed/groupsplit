@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { AlertCircle, ChevronRight, Clock, HandCoins, Inbox, Users } from "lucide-react";
+import { ChevronRight, Clock, HandCoins, Inbox, Users } from "lucide-react";
 import {
   IncomingRequestActions,
   OutgoingRequestActions,
-  RemoveFriendButton,
 } from "@/components/friends/friend-request-actions";
 import { FriendSearch } from "@/components/friends/friend-search";
 import { PageHeader } from "@/components/layout/page-header";
@@ -14,26 +13,17 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuthenticatedMember } from "@/lib/auth/session";
 import type { FriendListItem } from "@/lib/friends/actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getInitials } from "@/lib/utils/initials";
 
 export const metadata = {
   title: "Friends",
 };
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "GS";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
-}
-
 export default async function FriendsPage() {
   await requireAuthenticatedMember("/login?next=/friends");
   const supabase = await createSupabaseServerClient();
 
-  const { data, error } = await supabase.rpc("get_my_friendships");
-  const migrationPending =
-    error?.code === "PGRST202" ||
-    error?.message?.toLowerCase().includes("could not find the function");
+  const { data } = await supabase.rpc("get_my_friendships");
 
   const rows = (data ?? []) as FriendListItem[];
   const accepted = rows.filter((r) => r.status === "accepted");
@@ -53,21 +43,6 @@ export default async function FriendsPage() {
           ) : null
         }
       />
-
-      {migrationPending ? (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-2xl border border-warning/30 bg-warning-soft p-4 text-xs text-warning"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-          <p className="leading-relaxed">
-            The Friends database migration (
-            <code className="font-mono">0005_friends_system.sql</code>) is
-            ready locally and has not been applied to Supabase yet. Once applied,
-            username search and friend requests will be live here.
-          </p>
-        </div>
-      ) : null}
 
       {/* Username search */}
       <FriendSearch />
@@ -138,12 +113,12 @@ export default async function FriendsPage() {
             {accepted.map((friend) => (
               <li
                 key={friend.friendship_id}
-                className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                className="flex items-center justify-between gap-2.5 py-3"
               >
                 <Link
                   href={`/friends/${encodeURIComponent(friend.username)}`}
                   prefetch={true}
-                  className="flex min-h-11 items-center gap-3 min-w-0 flex-1 rounded-xl p-1 -m-1 hover:bg-surface-muted transition-colors"
+                  className="flex min-h-12 items-center gap-3 min-w-0 flex-1 rounded-xl p-1 -m-1 hover:bg-surface-muted transition-colors"
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand-soft-foreground">
                     {getInitials(friend.display_name)}
@@ -156,23 +131,15 @@ export default async function FriendsPage() {
                       @{friend.username}
                     </p>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-text-muted sm:hidden" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-text-muted" />
                 </Link>
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-1.5 shrink-0">
-                  <Link
-                    href={`/loans?friend=${encodeURIComponent(friend.username)}`}
-                    className={buttonClasses({ variant: "soft", size: "sm", fullWidth: true, className: "min-h-11 sm:w-auto" })}
-                  >
-                    <HandCoins className="h-3.5 w-3.5" />
-                    + Loan
-                  </Link>
-                  <div className="flex justify-center sm:justify-end">
-                    <RemoveFriendButton
-                      friendshipId={friend.friendship_id}
-                      displayName={friend.display_name}
-                    />
-                  </div>
-                </div>
+                <Link
+                  href={`/loans?friend=${encodeURIComponent(friend.username)}`}
+                  className={buttonClasses({ variant: "soft", size: "sm", className: "min-h-10 shrink-0" })}
+                >
+                  <HandCoins className="h-3.5 w-3.5" />
+                  Loan
+                </Link>
               </li>
             ))}
           </ul>

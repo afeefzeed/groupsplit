@@ -7,12 +7,13 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const variantClasses: Record<NonNullable<CardProps["variant"]>, string> = {
-  default: "bg-card text-card-foreground border border-border",
-  muted: "bg-surface-muted text-foreground border border-border/70",
+  default:
+    "bg-card text-card-foreground border border-border/90 shadow-[0_1px_2px_rgba(11,15,20,0.03)] dark:shadow-none",
+  muted: "bg-surface-muted/80 text-foreground border border-border/60",
   elevated:
-    "bg-surface-elevated text-card-foreground border border-border shadow-[0_8px_30px_-18px_rgba(14,22,20,0.22)] dark:shadow-[0_12px_32px_-16px_rgba(0,0,0,0.65)]",
+    "bg-surface-elevated text-card-foreground border border-border/90 shadow-[0_10px_28px_-16px_rgba(11,15,20,0.14)] dark:shadow-[0_14px_34px_-18px_rgba(0,0,0,0.7)]",
   interactive:
-    "bg-card text-card-foreground border border-border transition-colors duration-150 hover:border-border-strong hover:bg-surface-muted/40",
+    "bg-card text-card-foreground border border-border/90 shadow-[0_1px_2px_rgba(11,15,20,0.03)] dark:shadow-none transition-all duration-150 hover:border-border-strong hover:bg-surface-muted/35 active:scale-[0.99]",
 };
 
 const paddingClasses: Record<NonNullable<CardProps["padding"]>, string> = {

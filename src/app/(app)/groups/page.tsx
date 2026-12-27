@@ -102,15 +102,17 @@ export default async function GroupsPage() {
                 <div className="flex items-center justify-between border-t border-border/70 pt-3">
                   <span
                     className={cn(
-                      "text-sm font-semibold tabular-nums",
+                      "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
                       group.netMinor > 0
-                        ? "text-positive"
+                        ? "bg-positive-soft text-positive"
                         : group.netMinor < 0
-                          ? "text-negative"
-                          : "text-text-muted",
+                          ? "bg-negative-soft text-negative"
+                          : "bg-surface-muted text-text-muted",
                     )}
                   >
-                    {formatLKRMinor(group.netMinor, { showSign: group.netMinor !== 0 })}
+                    {group.netMinor === 0
+                      ? "Settled"
+                      : formatLKRMinor(group.netMinor, { showSign: true })}
                   </span>
                   <ChevronRight className="h-4 w-4 text-text-muted" />
                 </div>

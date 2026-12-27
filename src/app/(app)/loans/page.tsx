@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertCircle, ArrowDownLeft, ArrowUpRight, HandCoins } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, HandCoins } from "lucide-react";
 import {
   CreateLoanSheetButton,
   type LoanFriendOption,
@@ -60,10 +60,6 @@ export default async function LoansPage({
       .select("id, loan_id, amount_lkr_minor, status"),
   ]);
 
-  const migrationPending =
-    loansRes.error?.code === "42P01" ||
-    loansRes.error?.message?.toLowerCase().includes("does not exist");
-
   const acceptedFriends = ((friendsRes.data ?? []) as FriendListItem[])
     .filter((f) => f.status === "accepted")
     .map<LoanFriendOption>((f) => ({
@@ -77,8 +73,8 @@ export default async function LoansPage({
     ? acceptedFriends.find((f) => f.username.toLowerCase() === params.friend?.toLowerCase())?.id
     : undefined;
 
-  const rawLoans = migrationPending ? [] : (loansRes.data ?? []);
-  const rawRepayments = migrationPending ? [] : (repaymentsRes.data ?? []);
+  const rawLoans = loansRes.error ? [] : (loansRes.data ?? []);
+  const rawRepayments = repaymentsRes.error ? [] : (repaymentsRes.data ?? []);
 
   // Preserve counterparty display names even if a friendship was later removed
   const missingProfileIds = [
@@ -128,9 +124,14 @@ export default async function LoansPage({
     const otherId = isLent ? loan.borrower_user_id : loan.lender_user_id;
     const otherName = friendNameMap.get(otherId) ?? "Friend";
 
+    const progressPct =
+      b.principalMinor > 0
+        ? Math.min(100, Math.round((b.confirmedRepaidMinor / b.principalMinor) * 100))
+        : 0;
+
     return (
-      <Link key={loan.id} href={`/loans/${loan.id}`} className="block">
-        <div className="rounded-xl border border-border bg-card p-3.5 transition-colors hover:border-border-strong space-y-2">
+      <Link key={loan.id} href={`/loans/${loan.id}`} className="block group">
+        <div className="rounded-2xl border border-border/90 bg-background/50 p-3.5 transition-all group-hover:border-border-strong group-hover:bg-surface-muted/40 space-y-2.5">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">{otherName}</p>
@@ -140,24 +141,22 @@ export default async function LoansPage({
               {loan.status.replaceAll("_", " ")}
             </Badge>
           </div>
-          <div className="grid grid-cols-1 gap-1.5 border-t border-border/60 pt-2 text-xs sm:grid-cols-3 sm:gap-2 sm:text-[11px]">
-            <div className="flex items-center justify-between sm:block">
-              <p className="text-text-muted">Original</p>
-              <p className="font-semibold tabular-nums text-foreground">
-                {formatLKRMinor(b.principalMinor)}
-              </p>
+
+          {/* Visual repayment progress bar */}
+          <div className="space-y-1.5">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+              <div
+                className="h-full rounded-full bg-positive transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
             </div>
-            <div className="flex items-center justify-between sm:block">
-              <p className="text-text-muted">Repaid</p>
-              <p className="font-semibold tabular-nums text-positive">
-                {formatLKRMinor(b.confirmedRepaidMinor)}
-              </p>
-            </div>
-            <div className="flex items-center justify-between sm:block">
-              <p className="text-text-muted">Outstanding</p>
-              <p className={`font-semibold tabular-nums ${isLent ? "text-positive" : "text-negative"}`}>
-                {formatLKRMinor(b.outstandingMinor)}
-              </p>
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-text-muted tabular-nums">
+                {formatLKRMinor(b.confirmedRepaidMinor)} / {formatLKRMinor(b.principalMinor)} repaid
+              </span>
+              <span className={`font-semibold tabular-nums ${isLent ? "text-positive" : "text-negative"}`}>
+                {formatLKRMinor(b.outstandingMinor)} left
+              </span>
             </div>
           </div>
         </div>
@@ -178,20 +177,6 @@ export default async function LoansPage({
           />
         }
       />
-
-      {migrationPending ? (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-2xl border border-warning/30 bg-warning-soft p-4 text-xs text-warning"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-          <p className="leading-relaxed">
-            The Personal Loans migration (
-            <code className="font-mono">0007_personal_loans.sql</code>) is ready
-            locally and has not been applied to Supabase yet.
-          </p>
-        </div>
-      ) : null}
 
       {rawLoans.length === 0 ? (
         <EmptyState

@@ -2,9 +2,10 @@ import Link from "next/link";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  BellRing,
+  CalendarDays,
   ChevronRight,
   HandCoins,
-  Scale,
   Users,
 } from "lucide-react";
 import {
@@ -78,81 +79,94 @@ export default async function DashboardPage() {
     <div className="space-y-5 sm:space-y-6">
       <PageHeader
         title={`Hi, ${firstName}`}
-        description="Your LKR overview."
-        actions={
-          pendingClaimsCount > 0 ? (
-            <Link
-              href="/settlements"
-              className={buttonClasses({ variant: "soft", size: "sm" })}
-            >
-              {pendingClaimsCount} pending
-            </Link>
-          ) : null
-        }
+        description="Track shared bills, hangouts & loans."
       />
 
-      {/* To Give & To Receive summary */}
-      <section aria-label="Financial summary" className="grid grid-cols-2 gap-3">
-        <Link href="/balances" className="block group focus-visible:outline-2 rounded-2xl">
-          <Card variant="elevated" padding="md" className="h-full flex flex-col justify-between gap-2.5 transition-colors group-hover:border-border-strong">
+      {/* Actionable pending confirmation banner */}
+      {pendingClaimsCount > 0 ? (
+        <Link
+          href="/settlements"
+          className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-brand/25 bg-brand-soft/60 px-4 py-3.5 transition-colors hover:bg-brand-soft"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-foreground">
+              <BellRing className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground">
+                {pendingClaimsCount} payment{pendingClaimsCount === 1 ? "" : "s"} waiting to confirm
+              </p>
+              <p className="text-xs text-text-secondary">
+                Tap to review and update balances
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-brand" />
+        </Link>
+      ) : null}
+
+      {/* Tinted fintech hero balance cards */}
+      <section aria-label="Financial summary" className="grid grid-cols-2 gap-3 sm:gap-4">
+        <Link href="/balances" className="block group focus-visible:outline-2 rounded-[var(--radius-card)]">
+          <div className="h-full rounded-[var(--radius-card)] border border-negative/20 bg-negative-soft/55 p-4 sm:p-5 flex flex-col justify-between gap-3 transition-all group-hover:border-negative/35 group-active:scale-[0.99]">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-medium text-text-secondary">
+              <span className="text-xs font-semibold text-negative">
                 To Give
               </span>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-negative-soft text-negative">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-negative/12 text-negative">
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </span>
             </div>
             <div className="space-y-1">
-              <p className="text-xl sm:text-3xl font-semibold tracking-tight text-negative tabular-nums">
+              <p className="text-[20px] sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
                 {formatLKRMinor(combinedToGiveMinor)}
               </p>
-              <p className="text-[10px] sm:text-[11px] text-text-muted tabular-nums leading-snug">
+              <p className="text-[11px] text-text-secondary tabular-nums leading-snug">
                 Exp {formatLKRMinor(snapshot.totalToGiveMinor, { hideZeroDecimals: true })} · Loan {formatLKRMinor(loanTotals.borrowedOutstandingMinor, { hideZeroDecimals: true })}
               </p>
             </div>
-          </Card>
+          </div>
         </Link>
 
-        <Link href="/balances" className="block group focus-visible:outline-2 rounded-2xl">
-          <Card variant="elevated" padding="md" className="h-full flex flex-col justify-between gap-2.5 transition-colors group-hover:border-border-strong">
+        <Link href="/balances" className="block group focus-visible:outline-2 rounded-[var(--radius-card)]">
+          <div className="h-full rounded-[var(--radius-card)] border border-positive/20 bg-positive-soft/55 p-4 sm:p-5 flex flex-col justify-between gap-3 transition-all group-hover:border-positive/35 group-active:scale-[0.99]">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-medium text-text-secondary">
+              <span className="text-xs font-semibold text-positive">
                 To Receive
               </span>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-positive-soft text-positive">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-positive/12 text-positive">
                 <ArrowDownLeft className="h-3.5 w-3.5" />
               </span>
             </div>
             <div className="space-y-1">
-              <p className="text-xl sm:text-3xl font-semibold tracking-tight text-positive tabular-nums">
+              <p className="text-[20px] sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
                 {formatLKRMinor(combinedToReceiveMinor)}
               </p>
-              <p className="text-[10px] sm:text-[11px] text-text-muted tabular-nums leading-snug">
+              <p className="text-[11px] text-text-secondary tabular-nums leading-snug">
                 Exp {formatLKRMinor(snapshot.totalToReceiveMinor, { hideZeroDecimals: true })} · Loan {formatLKRMinor(loanTotals.lentOutstandingMinor, { hideZeroDecimals: true })}
               </p>
             </div>
-          </Card>
+          </div>
         </Link>
       </section>
 
-      {/* Quick actions */}
-      <section aria-label="Quick actions" className="grid grid-cols-2 md:grid-cols-4 gap-2">
+      {/* Clean quick actions bar */}
+      <section aria-label="Quick actions" className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
         <CreateGroupSheetButton fullWidth />
         <JoinGroupSheetButton fullWidth />
+        <Link
+          href="/hangouts"
+          className={buttonClasses({ variant: "outline", fullWidth: true })}
+        >
+          <CalendarDays className="h-4 w-4 text-brand" />
+          Hangouts
+        </Link>
         <Link
           href="/loans"
           className={buttonClasses({ variant: "outline", fullWidth: true })}
         >
           <HandCoins className="h-4 w-4 text-brand" />
           Loans
-        </Link>
-        <Link
-          href="/balances"
-          className={buttonClasses({ variant: "outline", fullWidth: true })}
-        >
-          <Scale className="h-4 w-4 text-brand" />
-          Balances
         </Link>
       </section>
 
