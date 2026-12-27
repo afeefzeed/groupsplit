@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, KeyRound, ShieldCheck } from "lucide-react";
+import { ResetPinForm } from "@/components/auth/reset-pin-form";
 import { AppFooter } from "@/components/layout/app-footer";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
@@ -31,37 +32,22 @@ export default function ForgotPinPage() {
           </div>
 
           <div className="space-y-2">
-            <Badge variant="neutral">Safe recovery policy</Badge>
+            <Badge variant="brand">Self-service recovery</Badge>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              PIN recovery
+              Reset your PIN
             </h1>
             <p className="text-sm text-text-secondary leading-relaxed">
-              For your security, GroupSplit administrators can{" "}
-              <strong className="text-foreground">never</strong> view, reset, or
-              assign your PIN directly.
+              Use one of your saved one-time recovery codes to choose a new PIN.
             </p>
           </div>
 
-          <div className="space-y-2.5 rounded-2xl border border-border bg-surface-muted/60 p-4 text-xs text-text-secondary leading-relaxed">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-brand mt-0.5" />
-              <p>
-                <strong className="text-foreground">If you are signed in:</strong>{" "}
-                Go to <strong>Settings → Security</strong> to change your PIN
-                after verifying your current PIN.
-              </p>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-brand mt-0.5" />
-              <p>
-                <strong className="text-foreground">
-                  If you are locked out:
-                </strong>{" "}
-                Wait 15 minutes for automatic brute-force lockout expiry.
-                Self-service recovery using one-time recovery codes or a
-                verified email/OTP channel is planned next.
-              </p>
-            </div>
+          <ResetPinForm />
+
+          <div className="flex items-start gap-2.5 rounded-xl bg-surface-muted/60 p-3 text-xs text-text-secondary leading-relaxed">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-brand mt-0.5" />
+            <p>
+              Admins can never view or reset PINs. If you&apos;re temporarily locked out, wait 15 minutes and try again.
+            </p>
           </div>
 
           <Link

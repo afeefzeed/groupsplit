@@ -9,6 +9,8 @@ import {
 import { ConnectGoogleCard } from "@/components/settings/connect-google-card";
 import { DeleteAccountCard } from "@/components/settings/delete-account-card";
 import { FeedbackCard } from "@/components/settings/feedback-card";
+import { NotificationsPermissionCard } from "@/components/settings/notifications-permission-card";
+import { RecoveryCodesCard } from "@/components/settings/recovery-codes-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -19,6 +21,7 @@ import {
   type LoanRecord,
   type LoanRepaymentRecord,
 } from "@/lib/domain/loans";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = {
@@ -51,6 +54,7 @@ export default async function SettingsPage({
     snapshot,
     loansRes,
     repaymentsRes,
+    recoveryCountRes,
   ] = await Promise.all([
     supabase.auth.getUser(),
     loadUserLedgerSnapshot(member.id),
@@ -60,7 +64,14 @@ export default async function SettingsPage({
     supabase
       .from("loan_repayments")
       .select("id, loan_id, amount_lkr_minor, status"),
+    createSupabaseAdminClient()
+      .from("recovery_codes")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", member.id)
+      .is("used_at", null),
   ]);
+
+  const unusedRecoveryCodes = recoveryCountRes.error ? 0 : (recoveryCountRes.count ?? 0);
 
   const loanRecords: LoanRecord[] = loansRes.error
     ? []
@@ -194,6 +205,12 @@ export default async function SettingsPage({
 
         <ChangePinForm />
       </Card>
+
+      {/* One-time PIN recovery codes */}
+      <RecoveryCodesCard unusedCount={unusedRecoveryCodes} />
+
+      {/* Device notifications (PWA / Browser) */}
+      <NotificationsPermissionCard />
 
       {/* Appearance */}
       <Card padding="md" className="space-y-4">
